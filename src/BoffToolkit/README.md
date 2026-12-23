@@ -15,8 +15,9 @@ are those of 1.8.x on a corpus of about 3,400 cases, RedCrab's schemas and docum
 differences on edges RedCrab does not use (`SchemaValidatorCorpusTests`). The error messages are JsonSchema.Net's, in the
 form `#/Path: keyword: message`.
 
-The dependencies are all MIT: JsonSchema.Net, JsonPointer.Net, Json.More.Net, Humanizer.Core, Newtonsoft.Json, AutoFixture
-(with Fare), and Microsoft.Extensions.*.
+The direct and indirect dependencies are MIT (JsonSchema.Net, JsonPointer.Net, Json.More.Net, Humanizer.Core,
+Newtonsoft.Json, AutoFixture, Fare, Microsoft.Extensions.*), except NETStandard.Library 1.6.1 and the System.* 4.3.0
+packages that Fare brings, which are under the free MICROSOFT .NET LIBRARY licence. None is AGPL or asks a fee.
 
 ## Installation
 Install via NuGet:

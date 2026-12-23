@@ -1,0 +1,33 @@
+{
+  "NamingVersion": 1,
+  "ClusterName": "carservices",
+  "ConfigTimestampUtc": "2026-11-15T00:00:00Z",
+  "Payloads": {
+    "CarDetails": {
+      "JsonSchema": {
+        "type": "object",
+        "properties": {
+          "Make": { "type": "string" },
+          "Model": { "type": "string" },
+          "Year": { "type": "integer", "format": "int32" },
+          "Color": { "type": "string" }
+        },
+        "required": [ "Make", "Model", "Year" ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "OperationEndpoints": {
+    "GetCarDetails": {
+      "Description": "The details of a car, by its id.",
+      "RequestPayload": "Int32",
+      "ReplyPayload": "CarDetails",
+      "ErrorPayload": "RedCrabError",
+      "Outcomes": {
+        "not-found": "No car has the requested id."
+      },
+      "RequestPartitions": 1,
+      "ReplyPartitions": 1
+    }
+  }
+}

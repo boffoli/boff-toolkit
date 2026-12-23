@@ -1,0 +1,99 @@
+{
+  "NamingVersion": 1,
+  "ClusterName": "rentals",
+  "ConfigTimestampUtc": "2026-11-27T00:00:00Z",
+  "Payloads": {
+    "QuoteRequest": {
+      "JsonSchema": {
+        "type": "object",
+        "properties": {
+          "CarId": { "type": "integer", "format": "int32" },
+          "Days": { "type": "integer", "format": "int32" }
+        },
+        "required": [ "CarId", "Days" ],
+        "additionalProperties": false
+      }
+    },
+    "Quote": {
+      "JsonSchema": {
+        "type": "object",
+        "properties": {
+          "CarId": { "type": "integer", "format": "int32" },
+          "Days": { "type": "integer", "format": "int32" },
+          "DailyRate": { "type": "integer", "format": "int32" },
+          "Total": { "type": "integer", "format": "int32" }
+        },
+        "required": [ "CarId", "Days", "DailyRate", "Total" ],
+        "additionalProperties": false
+      }
+    },
+    "RateCard": {
+      "JsonSchema": {
+        "type": "object",
+        "properties": {
+          "Currency": { "type": "string" },
+          "DailyRate": { "type": "integer", "format": "int32" },
+          "MaxDays": { "type": "integer", "format": "int32" }
+        },
+        "required": [ "Currency", "DailyRate", "MaxDays" ],
+        "additionalProperties": false
+      }
+    },
+    "QuoteDelivery": {
+      "JsonSchema": {
+        "type": "object",
+        "properties": {
+          "CarId": { "type": "integer", "format": "int32" },
+          "Days": { "type": "integer", "format": "int32" },
+          "Email": { "type": "string" }
+        },
+        "required": [ "CarId", "Days", "Email" ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "OperationEndpoints": {
+    "QuoteRental": {
+      "Description": "The price of renting a car for a number of days.",
+      "RequestPayload": "QuoteRequest",
+      "ReplyPayload": "Quote",
+      "ErrorPayload": "RedCrabError",
+      "Outcomes": {
+        "not-found": "No car has the requested id.",
+        "invalid-period": "The number of days is less than one.",
+        "too-long": "The number of days is more than the rate card allows."
+      },
+      "RequestPartitions": 2,
+      "ReplyPartitions": 1
+    },
+    "GetRateCard": {
+      "Description": "The rates in force: currency, daily rate, longest rental.",
+      "RequestPayload": "NoPayload",
+      "ReplyPayload": "RateCard",
+      "ErrorPayload": "RedCrabError",
+      "RequestPartitions": 1,
+      "ReplyPartitions": 1
+    },
+    "SendQuote": {
+      "Description": "Sends the price of a rental to a customer.",
+      "RequestPayload": "QuoteDelivery",
+      "ReplyPayload": "NoPayload",
+      "ErrorPayload": "RedCrabError",
+      "Outcomes": {
+        "not-found": "No car has the requested id.",
+        "invalid-period": "The number of days is less than one.",
+        "too-long": "The number of days is more than the rate card allows."
+      },
+      "RequestPartitions": 1,
+      "ReplyPartitions": 1
+    },
+    "Ping": {
+      "Description": "Answers when the rentals service is up.",
+      "RequestPayload": "NoPayload",
+      "ReplyPayload": "NoPayload",
+      "ErrorPayload": "RedCrabError",
+      "RequestPartitions": 1,
+      "ReplyPartitions": 1
+    }
+  }
+}

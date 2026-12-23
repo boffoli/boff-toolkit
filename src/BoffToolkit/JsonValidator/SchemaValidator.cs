@@ -1,9 +1,8 @@
 ﻿using System;
 using AutoFixture;
 using AutoFixture.Kernel;
+using Json.Schema;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
-using Newtonsoft.Json.Schema;
 
 namespace BoffToolkit.JsonValidator {
     /// <summary>
@@ -130,22 +129,18 @@ namespace BoffToolkit.JsonValidator {
                         Console.WriteLine("Schema JSON:");
                         Console.WriteLine(jsonSchema); // Stampa lo schema JSON
                     }
-                    var schema = JSchema.Parse(jsonSchema);
+                    var schema = SchemaEngine.GetSchema(jsonSchema);
 
                     if (verbose) {
                         Console.WriteLine("Contenuto JSON:");
                         Console.WriteLine(jsonContent); // Stampa il contenuto JSON
                     }
-                    var token = JToken.Parse(jsonContent);
-                    var isValid = token.IsValid(schema, out IList<ValidationError> validationErrors);
-
-                    var errorMessages = validationErrors.Select(e => e.Message).ToList();
-                    return new ValidationResult(isValid, errorMessages);
+                    return SchemaEngine.Evaluate(schema, jsonContent);
                 }
                 catch (JsonReaderException ex) {
                     return new ValidationResult(false, new List<string> { $"Errore di parsing JSON: {ex.Message}" });
                 }
-                catch (JSchemaException ex) {
+                catch (JsonSchemaException ex) {
                     return new ValidationResult(false, new List<string> { $"Errore nello schema JSON: {ex.Message}" });
                 }
                 catch (Exception ex) {

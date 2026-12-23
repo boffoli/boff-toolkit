@@ -1,0 +1,73 @@
+{
+  "version": 5,
+  "clusters": {
+    "carservices": {
+      "contract": {
+        "namingVersion": 1,
+        "timestampUtc": "2026-11-15T00:00:00Z",
+        "hash": "6D7F6D6B8BF22A645A2960ED0A1630EC095E1E9FE3B7C581FB63B283BC4D70BF"
+      },
+      "requestor": {
+        "outputSubfolder": "RedCrabSdk",
+        "requests": {
+          "GetCarDetails": {}
+        }
+      },
+      "replier": {
+        "outputSubfolder": "RedCrabSdk",
+        "replies": {
+          "GetCarDetails": {}
+        }
+      },
+      "payloadMappings": [
+        {
+          "payloadId": "CarDetails",
+          "clrType": "RedCrab.Sample.Worker.Models.CarDetailsReply"
+        }
+      ]
+    },
+    "rentals": {
+      "contract": {
+        "namingVersion": 1,
+        "timestampUtc": "2026-11-27T00:00:00Z",
+        "hash": "46C45E9834E4B3F7A59B71E6645847DEF0706E184814D2711F669C1900FC6AFB"
+      },
+      "requestor": {
+        "outputSubfolder": "RedCrabSdk",
+        "requests": {
+          "GetRateCard": {},
+          "Ping": {},
+          "QuoteRental": {},
+          "SendQuote": {}
+        }
+      },
+      "replier": {
+        "outputSubfolder": "RedCrabSdk",
+        "replies": {
+          "GetRateCard": {},
+          "Ping": {},
+          "QuoteRental": {},
+          "SendQuote": {}
+        }
+      },
+      "payloadMappings": [
+        {
+          "payloadId": "QuoteRequest",
+          "clrType": "RedCrab.Sample.Worker.Models.QuoteRequest"
+        },
+        {
+          "payloadId": "Quote",
+          "clrType": "RedCrab.Sample.Worker.Models.Quote"
+        },
+        {
+          "payloadId": "RateCard",
+          "clrType": "RedCrab.Sample.Worker.Models.RateCard"
+        },
+        {
+          "payloadId": "QuoteDelivery",
+          "clrType": "RedCrab.Sample.Worker.Models.QuoteDelivery"
+        }
+      ]
+    }
+  }
+}

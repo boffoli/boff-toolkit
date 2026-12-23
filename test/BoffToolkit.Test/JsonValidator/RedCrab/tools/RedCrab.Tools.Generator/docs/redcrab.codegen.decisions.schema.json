@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RedCrab CodeGen Decisions Manifest",
+  "type": "object",
+  "required": [
+    "version",
+    "clusters"
+  ],
+  "properties": {
+    "version": { "type": "integer" },
+    "clusters": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/cluster" }
+    }
+  },
+  "additionalProperties": true,
+  "definitions": {
+    "cluster": {
+      "type": "object",
+      "properties": {
+        "contract": {
+          "type": ["object", "null"],
+          "properties": {
+            "namingVersion": { "type": "integer" },
+            "timestampUtc": { "type": ["string", "null"] },
+            "hash": { "type": ["string", "null"] }
+          },
+          "additionalProperties": true
+        },
+        "requestor": { "$ref": "#/definitions/requestorTarget" },
+        "replier": { "$ref": "#/definitions/replierTarget" },
+        "payloadMappings": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/definitions/payloadMapping" }
+        }
+      },
+      "additionalProperties": true
+    },
+    "requestorTarget": {
+      "type": ["object", "null"],
+      "properties": {
+        "outputSubfolder": { "type": "string" },
+        "requests": {
+          "type": ["object", "null"],
+          "additionalProperties": { "$ref": "#/definitions/requestTarget" }
+        }
+      },
+      "additionalProperties": true
+    },
+    "replierTarget": {
+      "type": ["object", "null"],
+      "properties": {
+        "outputSubfolder": { "type": "string" },
+        "replies": {
+          "type": ["object", "null"],
+          "additionalProperties": { "$ref": "#/definitions/replyTarget" }
+        }
+      },
+      "additionalProperties": true
+    },
+    "requestTarget": {
+      "type": ["object", "null"],
+      "properties": {},
+      "additionalProperties": false
+    },
+    "replyTarget": {
+      "type": ["object", "null"],
+      "properties": {},
+      "additionalProperties": false
+    },
+    "payloadMapping": {
+      "type": "object",
+      "properties": {
+        "payloadId": { "type": "string" },
+        "clrType": { "type": "string" }
+      },
+      "additionalProperties": true
+    }
+  }
+}

@@ -1,0 +1,60 @@
+﻿{
+  "NamingVersion": 1,
+  "ClusterName": "example-cluster",
+  "ConfigTimestampUtc": "2024-01-01T00:00:00Z",
+  "Payloads": {
+    "Fattura": {
+      "JsonSchema": {
+        "$schema": "https://json-schema.org/draft-07/schema#",
+        "title": "Fattura",
+        "type": "object",
+        "properties": {
+          "Totale": {
+            "type": "string"
+          }
+        },
+        "required": [ "Totale" ],
+        "additionalProperties": false
+      }
+    }
+  },
+
+  "OperationEndpoints": {
+    "RichiediFattura_Args_Returns": {
+      "Description": "Restituisce una fattura a partire da un identificativo stringa.",
+      "RequestPayload": "String",
+      "ReplyPayload": "Fattura",
+      "ErrorPayload": "RedCrabError",
+      "Outcomes": {
+        "not-found": "Nessuna fattura con l'identificativo richiesto.",
+        "archived": "La fattura esiste ma è archiviata e non si può leggere."
+      },
+      "RequestPartitions": 1,
+      "ReplyPartitions": 1
+    },
+    "RichiediFattura_Args_Void": {
+      "Description": "Esegue una logica di richiesta fattura con input stringa, senza output.",
+      "RequestPayload": "String",
+      "ReplyPayload": "NoPayload",
+      "ErrorPayload": "RedCrabError",
+      "RequestPartitions": 1,
+      "ReplyPartitions": 1
+    },
+    "RichiediFattura_NoArgs_Returns": {
+      "Description": "Restituisce una fattura senza richiedere alcun input.",
+      "RequestPayload": "NoPayload",
+      "ReplyPayload": "Fattura",
+      "ErrorPayload": "RedCrabError",
+      "RequestPartitions": 1,
+      "ReplyPartitions": 1
+    },
+    "RichiediFattura_NoArgs_Void": {
+      "Description": "Operazione one-way per richiesta fattura senza input né output.",
+      "RequestPayload": "NoPayload",
+      "ReplyPayload": "NoPayload",
+      "ErrorPayload": "RedCrabError",
+      "RequestPartitions": 1,
+      "ReplyPartitions": 1
+    }
+  }
+}

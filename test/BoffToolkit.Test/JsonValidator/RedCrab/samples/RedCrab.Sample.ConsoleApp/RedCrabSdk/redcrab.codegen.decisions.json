@@ -1,0 +1,30 @@
+{
+  "version": 5,
+  "clusters": {
+    "carservices": {
+      "contract": {
+        "namingVersion": 1,
+        "timestampUtc": "2026-11-15T00:00:00Z",
+        "hash": "6D7F6D6B8BF22A645A2960ED0A1630EC095E1E9FE3B7C581FB63B283BC4D70BF"
+      },
+      "requestor": {
+        "outputSubfolder": "RedCrabSdk",
+        "requests": {
+          "GetCarDetails": {}
+        }
+      },
+      "replier": {
+        "outputSubfolder": "RedCrabSdk",
+        "replies": {
+          "GetCarDetails": {}
+        }
+      },
+      "payloadMappings": [
+        {
+          "payloadId": "CarDetails",
+          "clrType": "RedCrab.Sample.ConsoleApp.Models.CarDetailsReply"
+        }
+      ]
+    }
+  }
+}

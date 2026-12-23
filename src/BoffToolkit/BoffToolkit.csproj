@@ -4,7 +4,7 @@
     <TargetFrameworks>net471;net8.0</TargetFrameworks>
     <OutputType>Library</OutputType>
     <PackageId>Boff.Toolkit</PackageId>
-    <Version>1.8.1</Version>
+    <Version>1.9.0</Version>
     <PackageId>Boff.Toolkit</PackageId>
     <PackageReleaseNotes></PackageReleaseNotes>
     <Authors>Nicola Boffoli</Authors>
@@ -46,7 +46,9 @@
   <!-- Dipendenze comuni -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.0" />
-    <PackageReference Include="Newtonsoft.Json.Schema" Version="3.0.15" />
+    <!-- JsonSchema.Net 9.x ships under a maintenance-fee EULA: stay on the MIT 8.x line. -->
+    <PackageReference Include="JsonSchema.Net" Version="[8.0.5, 9.0.0)" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="8.0.0" />
     <PackageReference Include="AutoFixture" Version="4.18.1" />
   </ItemGroup>

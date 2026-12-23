@@ -1,0 +1,32 @@
+{
+  "NamingVersion": 1,
+  "ClusterName": "fleet",
+  "ConfigTimestampUtc": "2026-11-16T00:00:00Z",
+  "Payloads": {
+    "VehicleStatus": {
+      "JsonSchema": {
+        "type": "object",
+        "properties": {
+          "Plate": { "type": "string" },
+          "Odometer": { "type": "integer", "format": "int32" },
+          "Status": { "type": "string" }
+        },
+        "required": [ "Plate", "Odometer", "Status" ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "OperationEndpoints": {
+    "GetVehicleStatus": {
+      "Description": "The status of a vehicle of the fleet, by its id.",
+      "RequestPayload": "Int32",
+      "ReplyPayload": "VehicleStatus",
+      "ErrorPayload": "RedCrabError",
+      "Outcomes": {
+        "not-found": "No vehicle has the requested id."
+      },
+      "RequestPartitions": 1,
+      "ReplyPartitions": 1
+    }
+  }
+}

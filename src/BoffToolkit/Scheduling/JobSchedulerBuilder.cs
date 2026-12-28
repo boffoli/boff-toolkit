@@ -3,6 +3,7 @@ using BoffToolkit.Scheduling.Internal;
 using BoffToolkit.Scheduling.Internal.Callbacks;
 using BoffToolkit.Scheduling.HttpCalls;
 using BoffToolkit.Scheduling.BuilderSteps;
+using Microsoft.Extensions.Logging;
 
 namespace BoffToolkit.Scheduling {
     /// <summary>
@@ -18,6 +19,7 @@ namespace BoffToolkit.Scheduling {
         private EventHandler<CallbackCompletedEventArgs>? _onCallbackCompleted;
         private string? _registryKey;
         private bool _overwriteRegistry;
+        private ILogger? _logger;
 
         /// <summary>
         /// Starts building a <see cref="IJobScheduler{TPeriodRule}"/> by setting the start time.
@@ -158,6 +160,12 @@ namespace BoffToolkit.Scheduling {
             }
 
             /// <inheritdoc/>
+            public IBuildableStep<TPeriodRule> WithLogger(ILogger logger) {
+                _builder._logger = logger ?? throw new ArgumentNullException(nameof(logger));
+                return this;
+            }
+
+            /// <inheritdoc/>
             public IJobScheduler<TPeriodRule> Build() {
                 if (_builder._callbackAdapter == null) {
                     throw new InvalidOperationException("A callback must be set.");
@@ -171,7 +179,8 @@ namespace BoffToolkit.Scheduling {
                     _builder._startTime,
                     _builder._periodRule,
                     _builder._callbackAdapter,
-                    _builder._endTime
+                    _builder._endTime,
+                    _builder._logger
                 );
 
                 if (_builder._onCallbackCompleted != null) {

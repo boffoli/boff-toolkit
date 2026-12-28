@@ -4,13 +4,13 @@
     <TargetFrameworks>net471;net8.0</TargetFrameworks>
     <OutputType>Library</OutputType>
     <PackageId>Boff.Toolkit</PackageId>
-    <Version>1.10.0</Version>
+    <Version>2.0.0</Version>
     <PackageId>Boff.Toolkit</PackageId>
     <PackageReleaseNotes></PackageReleaseNotes>
     <Authors>Nicola Boffoli</Authors>
     <Description>Toolkit supporting base activities: caching, pooling, configuration exceptions, scheduling, type loading</Description>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <PackageReleaseNotes>1.10.0: the logger factory has no minimum level of its own, so every level reaches a provider added to it, and its console writes from Information; an overload with an exception at every level of CentralLogger.</PackageReleaseNotes>
+    <PackageReleaseNotes>2.0.0 (breaking): Boff.Toolkit has no logging of its own: BoffToolkit.Logging (CentralLogger, LoggerResources) and BoffToolkit.Exceptions.ExceptionLogger are removed, and the package references Microsoft.Extensions.Logging.Abstractions instead of the console provider. PoolManager, PoolHelperBase and the job scheduler (JobSchedulerBuilder ... WithLogger) take an optional ILogger from whoever makes them, NullLogger without one; an exception goes to the logger as its exception argument.</PackageReleaseNotes>
     <PackageReadmeFile>readme.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/boffoli/boff-toolkit/tree/main/src/BoffToolkit</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -49,13 +49,8 @@
     <!-- JsonSchema.Net 9.x ships under a maintenance-fee EULA: stay on the MIT 8.x line. -->
     <PackageReference Include="JsonSchema.Net" Version="[8.0.5, 9.0.0)" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
     <PackageReference Include="AutoFixture" Version="4.18.1" />
-  </ItemGroup>
-
-  <!-- The tests read the factory's one filter and make a factory as the process's (BDL-BTK-POST-2). -->
-  <ItemGroup>
-    <InternalsVisibleTo Include="BoffToolkit.Test" />
   </ItemGroup>
 
   <!-- Dipendenze specifiche per net471 -->

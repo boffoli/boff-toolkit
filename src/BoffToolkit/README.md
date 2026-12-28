@@ -6,7 +6,7 @@ A powerful toolkit for caching, pooling, configuration, and scheduling tasks.
 - **Pooling**: Object pooling for performance optimization.
 - **Scheduling**: Advanced periodic task scheduling.
 - **JSON validation**: `SchemaValidator` checks JSON text, objects and types against a JSON Schema.
-- **Logging**: `CentralLogger<T>` writes into one logger factory for the process, `LoggerResources.LoggerFactory`.
+- **Logging**: none of its own since 2.0.0; the pools and the scheduler write to an optional `ILogger` you give them.
 
 ## JSON validation and licences
 Since 1.9.0 `SchemaValidator` runs on [JsonSchema.Net](https://github.com/json-everything/json-everything) (MIT), held
@@ -21,16 +21,39 @@ Newtonsoft.Json, AutoFixture, Fare, Microsoft.Extensions.*), except NETStandard.
 packages that Fare brings, which are under the free MICROSOFT .NET LIBRARY licence. None is AGPL or asks a fee.
 
 ## Logging
-`CentralLogger<T>` writes only while `LoggerResources.IsLoggingEnabled` is true, into the factory of `LoggerResources`.
-Since 1.10.0 that factory has no minimum level of its own: a line of every level, from Trace, reaches a provider added
-to it with `LoggerResources.LoggerFactory.AddProvider(...)`, which chooses what it writes. Its console writes from
-`LoggerResources.ConsoleMinimumLevel`, Information, as before. Every level has an overload that attaches an exception
-as the logger's exception argument (`LogDebug(exception, message)`, and so on); the text of a line is the one of 1.9.0.
+Since 2.0.0 Boff.Toolkit has no logging of its own: `BoffToolkit.Logging` (`CentralLogger<T>`, `LoggerResources`) and
+`BoffToolkit.Exceptions.ExceptionLogger` are gone, and the package references only
+`Microsoft.Extensions.Logging.Abstractions`, no provider. The pools and the job scheduler take an optional `ILogger`
+from whoever makes them and write their lines to it; without one they write to `NullLogger.Instance`, that is nowhere.
+An exception goes to the logger as its exception argument, never copied into the text of the line. Nothing is static:
+each pool and each scheduler has the logger it was given.
+
+```csharp
+ILogger logger = loggerFactory.CreateLogger("Pools");
+
+var pool = new PoolManager<string, Connection>(
+    key => new Connection(key), maxInstancesPerKey: 4,
+    cleanupInterval: TimeSpan.FromMinutes(1), maxIdleTime: TimeSpan.FromMinutes(5),
+    logger);                                   // optional, the last argument
+
+// A helper of a poolable: PoolHelperBase<TPoolable>(TPoolable poolable, ILogger? logger = null)
+sealed class ConnectionHelper(Connection connection, ILogger logger)
+    : PoolHelperBase<Connection>(connection, logger) { /* ... */ }
+
+var scheduler = JobSchedulerBuilderTimeSpan
+    .SetStartTime(DateTime.Now)
+    .SetNoEnd()
+    .SetPeriod(PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromMinutes(1)))
+    .SetCallback(() => Work())
+    .SkipRegistry()
+    .WithLogger(logger)                        // optional
+    .Build();
+```
 
 ## Installation
 Install via NuGet:
 ```sh
-dotnet add package Boff.Toolkit --version 1.10.0
+dotnet add package Boff.Toolkit --version 2.0.0
 ```
 
 ## Support and Contact

@@ -1,4 +1,4 @@
-using BoffToolkit.Logging;
+using Microsoft.Extensions.Logging;
 using BoffToolkit.Scheduling.Internal.TaskManagers;
 
 namespace BoffToolkit.Scheduling.Internal.States {
@@ -41,7 +41,7 @@ namespace BoffToolkit.Scheduling.Internal.States {
                 throw new ArgumentNullException(nameof(context), ContextNullErrorMessage);
             }
 
-            CentralLogger<RunningState>.LogInformation(TaskStoppingInfo);
+            _taskManager.Logger.LogInformation(TaskStoppingInfo);
             _taskManager.Stop();
             context.SetState(new StoppedState(_taskManager));
         }
@@ -52,7 +52,7 @@ namespace BoffToolkit.Scheduling.Internal.States {
                 throw new ArgumentNullException(nameof(context), ContextNullErrorMessage);
             }
 
-            CentralLogger<RunningState>.LogInformation(TaskPausingInfo);
+            _taskManager.Logger.LogInformation(TaskPausingInfo);
             _taskManager.Pause();
             context.SetState(new PausedState(_taskManager));
 
@@ -62,12 +62,12 @@ namespace BoffToolkit.Scheduling.Internal.States {
         /// Handles the scenario where the task is already running.
         /// </summary>
         /// <param name="context">The context of the job scheduler.</param>
-        private static void HandleAlreadyRunning(StateContext context) {
+        private void HandleAlreadyRunning(StateContext context) {
             if (context == null) {
                 throw new ArgumentNullException(nameof(context), ContextNullErrorMessage);
             }
 
-            CentralLogger<RunningState>.LogWarning(TaskAlreadyRunningWarning);
+            _taskManager.Logger.LogWarning(TaskAlreadyRunningWarning);
         }
 
         /// <inheritdoc/>

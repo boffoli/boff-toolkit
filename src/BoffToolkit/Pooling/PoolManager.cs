@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.Threading.Tasks;
-using BoffToolkit.Logging;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace BoffToolkit.Pooling {
     /// <summary>
@@ -17,6 +18,7 @@ namespace BoffToolkit.Pooling {
         private readonly Func<TKey, TValue> _instanceCreator;
         private readonly int? _maxInstancesPerKey;
         private readonly PoolCleaner<TKey, TValue> _poolCleaner;
+        private readonly ILogger _logger;
         private bool _disposed = false;
 
         /// <summary>
@@ -26,10 +28,12 @@ namespace BoffToolkit.Pooling {
         /// <param name="maxInstancesPerKey">The maximum number of instances to maintain in the pool for each key.</param>
         /// <param name="cleanupInterval">The interval between periodic cleanups.</param>
         /// <param name="maxIdleTime">The maximum idle time before an object is removed.</param>
+        /// <param name="logger">The logger the pool writes its lines to; <see cref="NullLogger.Instance"/> when <c>null</c>.</param>
         /// <exception cref="ArgumentNullException">
         /// Thrown if <paramref name="instanceCreator"/>, <paramref name="cleanupInterval"/>, or <paramref name="maxIdleTime"/> is null or zero.
         /// </exception>
-        public PoolManager(Func<TKey, TValue> instanceCreator, int maxInstancesPerKey, TimeSpan cleanupInterval, TimeSpan maxIdleTime) {
+        public PoolManager(Func<TKey, TValue> instanceCreator, int maxInstancesPerKey, TimeSpan cleanupInterval, TimeSpan maxIdleTime, ILogger? logger = null) {
+            _logger = logger ?? NullLogger.Instance;
             _instanceCreator = instanceCreator ?? throw new ArgumentNullException(nameof(instanceCreator));
             _maxInstancesPerKey = maxInstancesPerKey;
 
@@ -46,8 +50,9 @@ namespace BoffToolkit.Pooling {
         /// <param name="maxInstancesPerKey">The maximum number of instances to maintain in the pool for each key.</param>
         /// <param name="cleanupInterval">The interval between periodic cleanups.</param>
         /// <param name="maxIdleTime">The maximum idle time before an object is removed.</param>
-        public PoolManager(Func<TValue> instanceCreator, int maxInstancesPerKey, TimeSpan cleanupInterval, TimeSpan maxIdleTime)
-            : this(_ => instanceCreator(), maxInstancesPerKey, cleanupInterval, maxIdleTime) {
+        /// <param name="logger">The logger the pool writes its lines to; <see cref="NullLogger.Instance"/> when <c>null</c>.</param>
+        public PoolManager(Func<TValue> instanceCreator, int maxInstancesPerKey, TimeSpan cleanupInterval, TimeSpan maxIdleTime, ILogger? logger = null)
+            : this(_ => instanceCreator(), maxInstancesPerKey, cleanupInterval, maxIdleTime, logger) {
         }
 
         /// <summary>
@@ -58,25 +63,25 @@ namespace BoffToolkit.Pooling {
         /// <returns>An instance of the object for the specified key, activated and ready for use.</returns>
         public async Task<TValue> GetOrCreateAsync(TKey key, params object[] activationParams) {
             if (!_pool.TryGetValue(key, out var instances) || instances.IsEmpty) {
-                CentralLogger<PoolManager<TKey, TValue>>.LogInformation($"No instance available in the pool, creating a new instance for key {key}.");
+                _logger.LogInformation("No instance available in the pool, creating a new instance for key {Key}.", key);
                 return await CreateNewInstanceAsync(key, activationParams);
             }
 
             while (instances.TryDequeue(out var instance)) {
                 await instance.ActivateAsync(activationParams);
-                CentralLogger<PoolManager<TKey, TValue>>.LogInformation($"Instance for key {key} has been activated.");
+                _logger.LogInformation("Instance for key {Key} has been activated.", key);
 
                 if (await instance.ValidateAsync()) {
-                    CentralLogger<PoolManager<TKey, TValue>>.LogInformation($"Instance already activated for key {key}, validated successfully.");
+                    _logger.LogInformation("Instance already activated for key {Key}, validated successfully.", key);
                     return instance;
                 }
                 else {
-                    CentralLogger<PoolManager<TKey, TValue>>.LogInformation($"Validation failed for instance with key {key}, disposing the instance.");
+                    _logger.LogInformation("Validation failed for instance with key {Key}, disposing the instance.", key);
                     await instance.DisposeAsync();
                 }
             }
 
-            CentralLogger<PoolManager<TKey, TValue>>.LogInformation($"Creating a new instance for key {key} after validation failures.");
+            _logger.LogInformation("Creating a new instance for key {Key} after validation failures.", key);
             return await CreateNewInstanceAsync(key, activationParams);
         }
 
@@ -87,15 +92,15 @@ namespace BoffToolkit.Pooling {
         /// <param name="instance">The object instance to release.</param>
         public async Task ReleaseAsync(TKey key, TValue instance) {
             await instance.DeactivateAsync();
-            CentralLogger<PoolManager<TKey, TValue>>.LogInformation($"Instance deactivated for key {key}.");
+            _logger.LogInformation("Instance deactivated for key {Key}.", key);
 
             var instances = _pool.GetOrAdd(key, _ => new ConcurrentQueue<TValue>());
             if (instances.Count < _maxInstancesPerKey) {
                 instances.Enqueue(instance);
-                CentralLogger<PoolManager<TKey, TValue>>.LogInformation($"Instance returned to the pool for key {key}.");
+                _logger.LogInformation("Instance returned to the pool for key {Key}.", key);
             }
             else {
-                CentralLogger<PoolManager<TKey, TValue>>.LogInformation($"The pool for key {key} is full, disposing the instance.");
+                _logger.LogInformation("The pool for key {Key} is full, disposing the instance.", key);
                 await instance.DisposeAsync();
             }
         }

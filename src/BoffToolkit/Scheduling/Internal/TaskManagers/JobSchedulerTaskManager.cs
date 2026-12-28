@@ -1,4 +1,5 @@
-using BoffToolkit.Logging;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using BoffToolkit.Scheduling.Internal.Contexts;
 
 namespace BoffToolkit.Scheduling.Internal.TaskManagers {
@@ -14,10 +15,17 @@ namespace BoffToolkit.Scheduling.Internal.TaskManagers {
         /// Initializes a new instance of the <see cref="JobSchedulerTaskManager"/> class.
         /// </summary>
         /// <param name="context">The JobScheduler context containing configurations and the current state.</param>
+        /// <param name="logger">The logger the scheduler writes its lines to; <see cref="NullLogger.Instance"/> when <c>null</c>.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/> is <c>null</c>.</exception>
-        internal JobSchedulerTaskManager(JobSchedulerContext context) {
+        internal JobSchedulerTaskManager(JobSchedulerContext context, ILogger? logger = null) {
             _context = context ?? throw new ArgumentNullException(nameof(context));
+            Logger = logger ?? NullLogger.Instance;
         }
+
+        /// <summary>
+        /// The logger of the scheduler: the task manager, its runner and its states write their lines to it.
+        /// </summary>
+        internal ILogger Logger { get; }
 
         /// <summary>
         /// Starts the execution of the scheduling task.
@@ -25,7 +33,7 @@ namespace BoffToolkit.Scheduling.Internal.TaskManagers {
         public void Start() {
             if (!_stateHelper.TrySetRunning()) {
                 // Scheduler già in esecuzione, logga un avviso e ritorna
-                CentralLogger<JobSchedulerTaskManager>.LogWarning("Attempted to start the scheduler, but it is already running.");
+                Logger.LogWarning("Attempted to start the scheduler, but it is already running.");
                 return;
             }
 
@@ -43,11 +51,12 @@ namespace BoffToolkit.Scheduling.Internal.TaskManagers {
                 await JobSchedulingTaskRunner.RunAsync(
                     _context,
                     _cancellationTokenSource!.Token,
-                    _stateHelper.IsPaused
+                    _stateHelper.IsPaused,
+                    Logger
                 );
             }
             catch (Exception ex) when (ex is not OperationCanceledException) {
-                CentralLogger<JobSchedulerTaskManager>.LogError(ex, "Scheduler encountered an unexpected error.");
+                Logger.LogError(ex, "Scheduler encountered an unexpected error.");
             }
             finally {
                 HandleTaskCompletion(_cancellationTokenSource!.IsCancellationRequested);
@@ -62,10 +71,10 @@ namespace BoffToolkit.Scheduling.Internal.TaskManagers {
             _stateHelper.SetStopped(); // Imposta lo stato a "arrestato" dopo la terminazione
 
             if (wasCanceled) {
-                CentralLogger<JobSchedulerTaskManager>.LogInformation("Scheduler was canceled.");
+                Logger.LogInformation("Scheduler was canceled.");
             }
             else {
-                CentralLogger<JobSchedulerTaskManager>.LogInformation("Scheduler has stopped running.");
+                Logger.LogInformation("Scheduler has stopped running.");
             }
         }
 
@@ -130,7 +139,7 @@ namespace BoffToolkit.Scheduling.Internal.TaskManagers {
         /// </summary>
         private async Task StopAsync() {
             if (!_stateHelper.IsRunning()) {
-                CentralLogger<JobSchedulerTaskManager>.LogWarning("Attempted to stop the scheduler, but it is not running.");
+                Logger.LogWarning("Attempted to stop the scheduler, but it is not running.");
                 return;
             }
 
@@ -145,7 +154,7 @@ namespace BoffToolkit.Scheduling.Internal.TaskManagers {
         /// </summary>
         private async Task PauseAsync() {
             if (!_stateHelper.TryPause()) {
-                CentralLogger<JobSchedulerTaskManager>.LogWarning("Attempted to pause the scheduler, but it is not running or already paused.");
+                Logger.LogWarning("Attempted to pause the scheduler, but it is not running or already paused.");
                 return;
             }
 
@@ -157,7 +166,7 @@ namespace BoffToolkit.Scheduling.Internal.TaskManagers {
         /// </summary>
         private async Task ResumeAsync() {
             if (!_stateHelper.TryResume()) {
-                CentralLogger<JobSchedulerTaskManager>.LogWarning("Attempted to resume the scheduler, but it is not running or not paused.");
+                Logger.LogWarning("Attempted to resume the scheduler, but it is not running or not paused.");
                 return;
             }
 

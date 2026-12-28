@@ -1,5 +1,5 @@
 using System;
-using BoffToolkit.Logging;
+using Microsoft.Extensions.Logging;
 using BoffToolkit.Scheduling.Internal.TaskManagers;
 
 namespace BoffToolkit.Scheduling.Internal.States {
@@ -33,7 +33,7 @@ namespace BoffToolkit.Scheduling.Internal.States {
                 throw new ArgumentNullException(nameof(context), ContextNullErrorMessage);
             }
 
-            CentralLogger<StoppedState>.LogInformation(StartFromStoppedStateMessage);
+            _taskManager.Logger.LogInformation(StartFromStoppedStateMessage);
             _taskManager.Start();
             context.SetState(new RunningState(_taskManager));
         }
@@ -43,7 +43,7 @@ namespace BoffToolkit.Scheduling.Internal.States {
             if (context == null) {
                 throw new ArgumentNullException(nameof(context), ContextNullErrorMessage);
             }
-            CentralLogger<StoppedState>.LogWarning(InvalidPauseWarning);
+            _taskManager.Logger.LogWarning(InvalidPauseWarning);
         }
 
         /// <inheritdoc/>
@@ -51,7 +51,7 @@ namespace BoffToolkit.Scheduling.Internal.States {
             if (context == null) {
                 throw new ArgumentNullException(nameof(context), ContextNullErrorMessage);
             }
-            CentralLogger<StoppedState>.LogWarning(InvalidResumeWarning);
+            _taskManager.Logger.LogWarning(InvalidResumeWarning);
         }
 
         /// <inheritdoc/>
@@ -59,7 +59,7 @@ namespace BoffToolkit.Scheduling.Internal.States {
             if (context == null) {
                 throw new ArgumentNullException(nameof(context), ContextNullErrorMessage);
             }
-            CentralLogger<StoppedState>.LogWarning(TaskAlreadyStoppedWarning);
+            _taskManager.Logger.LogWarning(TaskAlreadyStoppedWarning);
         }
 
         /// <inheritdoc/>

@@ -1,4 +1,4 @@
-using BoffToolkit.Logging;
+using Microsoft.Extensions.Logging;
 using BoffToolkit.Scheduling.Internal.Contexts;
 
 namespace BoffToolkit.Scheduling.Internal.TaskManagers;
@@ -16,20 +16,22 @@ internal static class JobSchedulingTaskRunner {
     /// <param name="context">The scheduler context containing scheduling details.</param>
     /// <param name="token">The cancellation token to monitor for cancellation requests.</param>
     /// <param name="isPaused">A delegate to check if the scheduler is paused.</param>
+    /// <param name="logger">The logger of the scheduler, which receives the runner's lines.</param>
     public static async Task RunAsync(
         JobSchedulerContext context,
         CancellationToken token,
-        Func<bool> isPaused) {
+        Func<bool> isPaused,
+        ILogger logger) {
 
         // Tentativo di acquisire il semaforo senza attesa
         if (!await _semaphore.WaitAsync(0)) {
-            CentralLogger<JobSchedulerTaskManager>.LogWarning("RunAsync is already running.");
+            logger.LogWarning("RunAsync is already running.");
             return;
         }
 
         try {
             if (_isRunning) {
-                CentralLogger<JobSchedulerTaskManager>.LogWarning("RunAsync is already running.");
+                logger.LogWarning("RunAsync is already running.");
                 return;
             }
 
@@ -37,10 +39,10 @@ internal static class JobSchedulingTaskRunner {
 
             while (!token.IsCancellationRequested) {
                 var now = DateTime.Now;
-                var nextExecution = CalculateNextExecutionTime(context, now);
+                var nextExecution = CalculateNextExecutionTime(context, now, logger);
 
                 // Attende fino alla prossima esecuzione pianificata
-                await WaitUntilNextExecutionAsync(nextExecution, token);
+                await WaitUntilNextExecutionAsync(nextExecution, token, logger);
 
                 // Se lo scheduler è in pausa, salta l'esecuzione
                 if (isPaused()) {
@@ -50,16 +52,16 @@ internal static class JobSchedulingTaskRunner {
                 // Controlla nuovamente la cancellazione prima di eseguire il callback
                 if (!token.IsCancellationRequested) {
                     // Avvia il callback in modalità asincrona, senza attenderlo
-                    _ = Task.Run(async () => await PerformScheduledTaskAsync(context));
+                    _ = Task.Run(async () => await PerformScheduledTaskAsync(context, logger));
                 }
             }
         }
         catch (TaskCanceledException) {
             // Gestione elegante della cancellazione del task
-            CentralLogger<JobSchedulerTaskManager>.LogInformation("Scheduling task was canceled.");
+            logger.LogInformation("Scheduling task was canceled.");
         }
         catch (Exception ex) {
-            CentralLogger<JobSchedulerTaskManager>.LogError($"Unexpected error: {ex.Message}");
+            logger.LogError(ex, "Unexpected error.");
         }
         finally {
             _isRunning = false;
@@ -72,7 +74,8 @@ internal static class JobSchedulingTaskRunner {
     /// </summary>
     /// <param name="nextExecution">Il prossimo orario pianificato.</param>
     /// <param name="token">Il token di cancellazione.</param>
-    private static async Task WaitUntilNextExecutionAsync(DateTime nextExecution, CancellationToken token) {
+    /// <param name="logger">Il logger dello scheduler.</param>
+    private static async Task WaitUntilNextExecutionAsync(DateTime nextExecution, CancellationToken token, ILogger logger) {
         var delay = nextExecution - DateTime.Now;
         if (delay > TimeSpan.Zero) {
             try {
@@ -80,7 +83,7 @@ internal static class JobSchedulingTaskRunner {
             }
             catch (TaskCanceledException) {
                 // Il ritardo è stato interrotto a causa di una richiesta di cancellazione
-                CentralLogger<JobSchedulerTaskManager>.LogInformation("Wait was canceled.");
+                logger.LogInformation("Wait was canceled.");
                 throw;
             }
         }
@@ -90,13 +93,14 @@ internal static class JobSchedulingTaskRunner {
     /// Esegue il callback pianificato in modo asincrono.
     /// </summary>
     /// <param name="context">Il contesto del job scheduler contenente il callback da eseguire.</param>
-    private static async Task PerformScheduledTaskAsync(JobSchedulerContext context) {
+    /// <param name="logger">Il logger dello scheduler.</param>
+    private static async Task PerformScheduledTaskAsync(JobSchedulerContext context, ILogger logger) {
         try {
             await context.CallbackAdapter.ExecuteAsync();
-            CentralLogger<JobSchedulerTaskManager>.LogInformation("Callback executed successfully.");
+            logger.LogInformation("Callback executed successfully.");
         }
         catch (Exception ex) {
-            CentralLogger<JobSchedulerTaskManager>.LogError($"Error executing callback: {ex.Message}");
+            logger.LogError(ex, "Error executing callback.");
         }
     }
 
@@ -105,13 +109,14 @@ internal static class JobSchedulingTaskRunner {
     /// </summary>
     /// <param name="context">Il contesto contenente le regole di schedulazione.</param>
     /// <param name="fromTime">L'orario da cui calcolare la prossima esecuzione.</param>
+    /// <param name="logger">Il logger dello scheduler.</param>
     /// <returns>Il prossimo orario di esecuzione calcolato.</returns>
-    private static DateTime CalculateNextExecutionTime(JobSchedulerContext context, DateTime fromTime) {
+    private static DateTime CalculateNextExecutionTime(JobSchedulerContext context, DateTime fromTime, ILogger logger) {
         try {
             return context.PeriodRule.GetNextOccurrence(fromTime);
         }
         catch (Exception ex) {
-            CentralLogger<JobSchedulerTaskManager>.LogError($"Error calculating next occurrence: {ex.Message}");
+            logger.LogError(ex, "Error calculating next occurrence.");
             throw;
         }
     }

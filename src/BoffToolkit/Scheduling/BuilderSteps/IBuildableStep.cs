@@ -1,5 +1,6 @@
 using BoffToolkit.Scheduling.Internal.Callbacks;
 using BoffToolkit.Scheduling.PeriodRules;
+using Microsoft.Extensions.Logging;
 
 namespace BoffToolkit.Scheduling.BuilderSteps {
     /// <summary>
@@ -23,6 +24,18 @@ namespace BoffToolkit.Scheduling.BuilderSteps {
         /// allowing for method chaining to continue the configuration process.
         /// </returns>
         IBuildableStep<TPeriodRule> SetCallbackCompleted(EventHandler<CallbackCompletedEventArgs> handler);
+
+        /// <summary>
+        /// Gives the job scheduler the logger it writes its lines to: its warnings, its state changes and the errors of
+        /// its callbacks, each error with its exception attached. Without it the scheduler writes no lines.
+        /// </summary>
+        /// <param name="logger">The logger the job scheduler writes to.</param>
+        /// <returns>
+        /// The current instance of <see cref="IBuildableStep{TPeriodRule}"/>,
+        /// allowing for method chaining to continue the configuration process.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="logger"/> is <c>null</c>.</exception>
+        IBuildableStep<TPeriodRule> WithLogger(ILogger logger);
 
         /// <summary>
         /// Constructs a fully configured instance of the job scheduler, applying all previously defined settings.

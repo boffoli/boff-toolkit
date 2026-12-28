@@ -1,4 +1,5 @@
-using BoffToolkit.Logging;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace BoffToolkit.Pooling {
     /// <summary>
@@ -11,14 +12,20 @@ namespace BoffToolkit.Pooling {
     /// Initializes a new instance of the <see cref="PoolHelperBase{TPoolable}"/> class.
     /// </remarks>
     /// <param name="poolable">The object managed in the pool.</param>
+    /// <param name="logger">The logger the helper writes its lines to; <see cref="NullLogger.Instance"/> when <c>null</c>.</param>
     /// <exception cref="ArgumentNullException">
     /// Thrown if <paramref name="poolable"/> is <c>null</c>.
     /// </exception>
-    public abstract class PoolHelperBase<TPoolable>(TPoolable poolable) where TPoolable : class, IPoolable {
+    public abstract class PoolHelperBase<TPoolable>(TPoolable poolable, ILogger? logger = null) where TPoolable : class, IPoolable {
         /// <summary>
         /// The object managed in the pool.
         /// </summary>
         protected readonly TPoolable _poolable = poolable ?? throw new ArgumentNullException(nameof(poolable));
+
+        /// <summary>
+        /// The logger the helper writes its lines to: the one given, or <see cref="NullLogger.Instance"/>.
+        /// </summary>
+        private readonly ILogger _logger = logger ?? NullLogger.Instance;
 
         /// <summary>
         /// Activates the object if it is not already active.
@@ -30,7 +37,7 @@ namespace BoffToolkit.Pooling {
                 await ActivateSpecificAsync(activationParams);
                 _poolable.IsActive = true;
                 _poolable.LastUsedTime = DateTime.UtcNow;
-                CentralLogger<PoolHelperBase<TPoolable>>.LogInformation($"{typeof(TPoolable).Name} activated.");
+                _logger.LogInformation("{Poolable} activated.", typeof(TPoolable).Name);
             }
         }
 
@@ -47,16 +54,16 @@ namespace BoffToolkit.Pooling {
 
             try {
                 if (!await ValidateSpecificAsync()) {
-                    CentralLogger<PoolHelperBase<TPoolable>>.LogError($"Validation of {typeof(TPoolable).Name} failed.");
+                    _logger.LogError("Validation of {Poolable} failed.", typeof(TPoolable).Name);
                     return false;
                 }
             }
             catch (Exception ex) {
-                CentralLogger<PoolHelperBase<TPoolable>>.LogError($"Validation error for {typeof(TPoolable).Name}: {ex.Message}");
+                _logger.LogError(ex, "Validation error for {Poolable}.", typeof(TPoolable).Name);
                 return false;
             }
 
-            CentralLogger<PoolHelperBase<TPoolable>>.LogInformation($"Validation of {typeof(TPoolable).Name} succeeded.");
+            _logger.LogInformation("Validation of {Poolable} succeeded.", typeof(TPoolable).Name);
             return true;
         }
 
@@ -68,7 +75,7 @@ namespace BoffToolkit.Pooling {
             if (_poolable.IsActive) {
                 await DeactivateSpecificAsync();
                 _poolable.IsActive = false;
-                CentralLogger<PoolHelperBase<TPoolable>>.LogInformation($"{typeof(TPoolable).Name} deactivated.");
+                _logger.LogInformation("{Poolable} deactivated.", typeof(TPoolable).Name);
             }
         }
 
@@ -82,7 +89,7 @@ namespace BoffToolkit.Pooling {
             }
             await DisposeSpecificAsync();
             _poolable.IsActive = false;
-            CentralLogger<PoolHelperBase<TPoolable>>.LogInformation($"{typeof(TPoolable).Name} disposed.");
+            _logger.LogInformation("{Poolable} disposed.", typeof(TPoolable).Name);
         }
 
         /// <summary>

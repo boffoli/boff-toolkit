@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using BoffToolkit.Scheduling.Internal.Callbacks;
 using BoffToolkit.Scheduling.Internal.Contexts;
 using BoffToolkit.Scheduling.Internal.States;
@@ -37,6 +38,7 @@ namespace BoffToolkit.Scheduling.Internal {
         /// <param name="endTime">
         /// The end time of the job. If set, it must be a valid date later than <paramref name="startTime"/>.
         /// </param>
+        /// <param name="logger">The logger the scheduler writes its lines to; a <c>NullLogger</c> when <c>null</c>.</param>
         /// <exception cref="ArgumentException">
         /// Thrown when <paramref name="startTime"/> is not a valid date or <paramref name="endTime"/> is earlier than or equal to <paramref name="startTime"/>.
         /// </exception>
@@ -47,7 +49,8 @@ namespace BoffToolkit.Scheduling.Internal {
             DateTime startTime,
             TPeriodRule periodRule,
             ICallbackAdapter callbackAdapter,
-            DateTime? endTime = null) {
+            DateTime? endTime = null,
+            ILogger? logger = null) {
 
             // Validate and set startTime
             StartTime = startTime;
@@ -70,7 +73,7 @@ namespace BoffToolkit.Scheduling.Internal {
             };
 
             // Initialize scheduler operations and set the initial state
-            var taskManager = new JobSchedulerTaskManager(jobSchedulerContext);
+            var taskManager = new JobSchedulerTaskManager(jobSchedulerContext, logger);
             _context = new StateContext(new StoppedState(taskManager));
         }
 

@@ -4,13 +4,13 @@
     <TargetFrameworks>net471;net8.0</TargetFrameworks>
     <OutputType>Library</OutputType>
     <PackageId>Boff.Toolkit</PackageId>
-    <Version>1.9.0</Version>
+    <Version>1.10.0</Version>
     <PackageId>Boff.Toolkit</PackageId>
     <PackageReleaseNotes></PackageReleaseNotes>
     <Authors>Nicola Boffoli</Authors>
     <Description>Toolkit supporting base activities: caching, pooling, configuration exceptions, scheduling, type loading</Description>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <PackageReleaseNotes>Nota di rilascio del pacchetto</PackageReleaseNotes>
+    <PackageReleaseNotes>1.10.0: the logger factory has no minimum level of its own, so every level reaches a provider added to it, and its console writes from Information; an overload with an exception at every level of CentralLogger.</PackageReleaseNotes>
     <PackageReadmeFile>readme.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/boffoli/boff-toolkit/tree/main/src/BoffToolkit</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -54,6 +54,10 @@
   </ItemGroup>
 
   <!-- Dipendenze specifiche per net471 -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="BoffToolkit.Test" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(TargetFramework)' == 'net471'">
     <PackageReference Include="System.Net.Http" Version="4.3.4" />
   </ItemGroup>

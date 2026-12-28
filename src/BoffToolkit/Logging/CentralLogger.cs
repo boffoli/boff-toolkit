@@ -33,14 +33,35 @@ namespace BoffToolkit.Logging {
         public static bool IsLoggingEnabled { get; set; } = false;
 
         /// <summary>
-        /// Creates the global <see cref="ILoggerFactory"/> instance with default configuration.
+        /// The lowest level the console writes: the console shows what it showed before 1.10.0.
+        /// </summary>
+        public const LogLevel ConsoleMinimumLevel = LogLevel.Information;
+
+        /// <summary>
+        /// Creates the global <see cref="ILoggerFactory"/>: it has no minimum level of its own, so a line of every level,
+        /// from Trace, reaches a provider added to it with <c>AddProvider</c>, which chooses what it writes; its console
+        /// writes from <see cref="ConsoleMinimumLevel"/> (BDL-BTK-POST-1, BDL-BTK-POST-2).
         /// </summary>
         /// <returns>An instance of <see cref="ILoggerFactory"/>.</returns>
         private static ILoggerFactory CreateLoggerFactory() {
             return Microsoft.Extensions.Logging.LoggerFactory.Create(builder => {
+                builder.SetMinimumLevel(LogLevel.Trace);
+                builder.AddFilter(Writes);
                 builder.AddConsole();
-                // Add additional logging providers or configurations here.
             });
+        }
+
+        /// <summary>
+        /// The one filter of the global factory: the console writes from <see cref="ConsoleMinimumLevel"/>, any other
+        /// provider receives every level (BDL-BTK-POST-1, BDL-BTK-POST-2).
+        /// </summary>
+        /// <param name="provider">The full name of the provider's type, or <c>null</c>.</param>
+        /// <param name="category">The category of the logger.</param>
+        /// <param name="level">The level of the line.</param>
+        /// <returns><c>true</c> when the provider receives the line.</returns>
+        internal static bool Writes(string? provider, string? category, LogLevel level) {
+            return provider != typeof(Microsoft.Extensions.Logging.Console.ConsoleLoggerProvider).FullName
+                || level >= ConsoleMinimumLevel;
         }
 
         /// <summary>
@@ -90,6 +111,17 @@ namespace BoffToolkit.Logging {
         }
 
         /// <summary>
+        /// Logs an information message with an exception, attached as the logger's exception argument (BDL-BTK-POST-3).
+        /// </summary>
+        /// <param name="exception">The exception to log.</param>
+        /// <param name="message">The message to log.</param>
+        /// <param name="args">The arguments for the message.</param>
+        public static void LogInformation(Exception exception, string message, params object?[] args) {
+            var logMessage = message ?? LoggerResources.DefaultErrorMessage;
+            GetLogger()?.LogInformation(exception, "LogInformation: {Message}, Args: {Args}", logMessage, args);
+        }
+
+        /// <summary>
         /// Logs an error message.
         /// </summary>
         /// <param name="message">The message to log.</param>
@@ -121,6 +153,17 @@ namespace BoffToolkit.Logging {
         }
 
         /// <summary>
+        /// Logs a debug message with an exception, attached as the logger's exception argument (BDL-BTK-POST-3).
+        /// </summary>
+        /// <param name="exception">The exception to log.</param>
+        /// <param name="message">The message to log.</param>
+        /// <param name="args">The arguments for the message.</param>
+        public static void LogDebug(Exception exception, string message, params object?[] args) {
+            var logMessage = message ?? LoggerResources.DefaultErrorMessage;
+            GetLogger()?.LogDebug(exception, "LogDebug: {Message}, Args: {Args}", logMessage, args);
+        }
+
+        /// <summary>
         /// Logs a critical or fatal message.
         /// </summary>
         /// <param name="message">The message to log.</param>
@@ -128,6 +171,17 @@ namespace BoffToolkit.Logging {
         public static void LogCritical(string message, params object?[] args) {
             var logMessage = message ?? LoggerResources.DefaultErrorMessage;
             GetLogger()?.LogCritical("LogCritical: {Message}, Args: {Args}", logMessage, args);
+        }
+
+        /// <summary>
+        /// Logs a critical or fatal message with an exception, attached as the logger's exception argument (BDL-BTK-POST-3).
+        /// </summary>
+        /// <param name="exception">The exception to log.</param>
+        /// <param name="message">The message to log.</param>
+        /// <param name="args">The arguments for the message.</param>
+        public static void LogCritical(Exception exception, string message, params object?[] args) {
+            var logMessage = message ?? LoggerResources.DefaultErrorMessage;
+            GetLogger()?.LogCritical(exception, "LogCritical: {Message}, Args: {Args}", logMessage, args);
         }
 
         /// <summary>
@@ -149,6 +203,17 @@ namespace BoffToolkit.Logging {
         public static void LogTrace(string message, params object?[] args) {
             var logMessage = message ?? LoggerResources.DefaultErrorMessage;
             GetLogger()?.LogTrace("LogTrace: {Message}, Args: {Args}", logMessage, args);
+        }
+
+        /// <summary>
+        /// Logs a trace message with an exception, attached as the logger's exception argument (BDL-BTK-POST-3).
+        /// </summary>
+        /// <param name="exception">The exception to log.</param>
+        /// <param name="message">The message to log.</param>
+        /// <param name="args">The arguments for the message.</param>
+        public static void LogTrace(Exception exception, string message, params object?[] args) {
+            var logMessage = message ?? LoggerResources.DefaultErrorMessage;
+            GetLogger()?.LogTrace(exception, "LogTrace: {Message}, Args: {Args}", logMessage, args);
         }
 
         /// <summary>

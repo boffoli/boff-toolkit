@@ -97,7 +97,7 @@ internal static class JobSchedulingTaskRunner {
     private static async Task PerformScheduledTaskAsync(JobSchedulerContext context, ILogger logger) {
         try {
             await context.CallbackAdapter.ExecuteAsync();
-            logger.LogInformation("Callback executed successfully.");
+            logger.LogDebug("Callback executed successfully.");
         }
         catch (Exception ex) {
             logger.LogError(ex, "Error executing callback.");

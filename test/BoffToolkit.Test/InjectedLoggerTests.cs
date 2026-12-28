@@ -56,14 +56,14 @@ public sealed class InjectedLoggerTests {
         await pool.ReleaseAsync("a", new Pooled(logger));
         await pool.DisposeAsync();
 
-        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Information
+        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Debug
             && line.Text == "No instance available in the pool, creating a new instance for key a.");
-        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Information && line.Text == "Instance returned to the pool for key a.");
-        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Information
+        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Debug && line.Text == "Instance returned to the pool for key a.");
+        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Debug
             && line.Text == "Instance already activated for key a, validated successfully.");
-        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Information && line.Text == "The pool for key a is full, disposing the instance.");
-        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Information && line.Text == "Pooled activated.");
-        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Information && line.Text == "Pooled disposed.");
+        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Debug && line.Text == "The pool for key a is full, disposing the instance.");
+        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Debug && line.Text == "Pooled activated.");
+        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Debug && line.Text == "Pooled disposed.");
         Assert.Contains(logger.Lines, line => line.Template == "No instance available in the pool, creating a new instance for key {Key}."
             && Equals(line.Values["Key"], "a"));
     }

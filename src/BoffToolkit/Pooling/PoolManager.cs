@@ -63,25 +63,25 @@ namespace BoffToolkit.Pooling {
         /// <returns>An instance of the object for the specified key, activated and ready for use.</returns>
         public async Task<TValue> GetOrCreateAsync(TKey key, params object[] activationParams) {
             if (!_pool.TryGetValue(key, out var instances) || instances.IsEmpty) {
-                _logger.LogInformation("No instance available in the pool, creating a new instance for key {Key}.", key);
+                _logger.LogDebug("No instance available in the pool, creating a new instance for key {Key}.", key);
                 return await CreateNewInstanceAsync(key, activationParams);
             }
 
             while (instances.TryDequeue(out var instance)) {
                 await instance.ActivateAsync(activationParams);
-                _logger.LogInformation("Instance for key {Key} has been activated.", key);
+                _logger.LogDebug("Instance for key {Key} has been activated.", key);
 
                 if (await instance.ValidateAsync()) {
-                    _logger.LogInformation("Instance already activated for key {Key}, validated successfully.", key);
+                    _logger.LogDebug("Instance already activated for key {Key}, validated successfully.", key);
                     return instance;
                 }
                 else {
-                    _logger.LogInformation("Validation failed for instance with key {Key}, disposing the instance.", key);
+                    _logger.LogDebug("Validation failed for instance with key {Key}, disposing the instance.", key);
                     await instance.DisposeAsync();
                 }
             }
 
-            _logger.LogInformation("Creating a new instance for key {Key} after validation failures.", key);
+            _logger.LogDebug("Creating a new instance for key {Key} after validation failures.", key);
             return await CreateNewInstanceAsync(key, activationParams);
         }
 
@@ -92,15 +92,15 @@ namespace BoffToolkit.Pooling {
         /// <param name="instance">The object instance to release.</param>
         public async Task ReleaseAsync(TKey key, TValue instance) {
             await instance.DeactivateAsync();
-            _logger.LogInformation("Instance deactivated for key {Key}.", key);
+            _logger.LogDebug("Instance deactivated for key {Key}.", key);
 
             var instances = _pool.GetOrAdd(key, _ => new ConcurrentQueue<TValue>());
             if (instances.Count < _maxInstancesPerKey) {
                 instances.Enqueue(instance);
-                _logger.LogInformation("Instance returned to the pool for key {Key}.", key);
+                _logger.LogDebug("Instance returned to the pool for key {Key}.", key);
             }
             else {
-                _logger.LogInformation("The pool for key {Key} is full, disposing the instance.", key);
+                _logger.LogDebug("The pool for key {Key} is full, disposing the instance.", key);
                 await instance.DisposeAsync();
             }
         }

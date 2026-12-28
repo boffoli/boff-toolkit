@@ -26,7 +26,8 @@ Since 2.0.0 Boff.Toolkit has no logging of its own: `BoffToolkit.Logging` (`Cent
 `Microsoft.Extensions.Logging.Abstractions`, no provider. The pools and the job scheduler take an optional `ILogger`
 from whoever makes them and write their lines to it; without one they write to `NullLogger.Instance`, that is nowhere.
 An exception goes to the logger as its exception argument, never copied into the text of the line. Nothing is static:
-each pool and each scheduler has the logger it was given.
+each pool and each scheduler has the logger it was given. The routine lines of a pool (an instance created, activated, validated,
+returned, disposed) and the scheduler's "Callback executed successfully." are written at Debug; failures at Warning or Error.
 
 ```csharp
 ILogger logger = loggerFactory.CreateLogger("Pools");

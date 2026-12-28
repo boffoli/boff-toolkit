@@ -43,7 +43,7 @@ namespace BoffToolkit.Logging {
         /// writes from <see cref="ConsoleMinimumLevel"/> (BDL-BTK-POST-1, BDL-BTK-POST-2).
         /// </summary>
         /// <returns>An instance of <see cref="ILoggerFactory"/>.</returns>
-        private static ILoggerFactory CreateLoggerFactory() {
+        internal static ILoggerFactory CreateLoggerFactory() {
             return Microsoft.Extensions.Logging.LoggerFactory.Create(builder => {
                 builder.SetMinimumLevel(LogLevel.Trace);
                 builder.AddFilter(Writes);

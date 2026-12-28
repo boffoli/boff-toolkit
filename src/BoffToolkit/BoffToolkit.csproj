@@ -53,11 +53,12 @@
     <PackageReference Include="AutoFixture" Version="4.18.1" />
   </ItemGroup>
 
-  <!-- Dipendenze specifiche per net471 -->
+  <!-- The tests read the factory's one filter and make a factory as the process's (BDL-BTK-POST-2). -->
   <ItemGroup>
     <InternalsVisibleTo Include="BoffToolkit.Test" />
   </ItemGroup>
 
+  <!-- Dipendenze specifiche per net471 -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net471'">
     <PackageReference Include="System.Net.Http" Version="4.3.4" />
   </ItemGroup>

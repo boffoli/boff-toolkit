@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Collections.Concurrent;
@@ -67,6 +67,22 @@ public sealed class LoggingTests {
             Assert.True(LoggerResources.Writes(typeof(Recorder).FullName, "any", level));
             Assert.True(LoggerResources.Writes(null, "any", level));
         }
+    }
+
+    [Fact]
+    public void A_factory_made_as_the_processs_writes_the_console_from_information_and_every_level_to_a_provider_added() {
+        using var factory = LoggerResources.CreateLoggerFactory();
+        var console = factory.CreateLogger("bdl.console");
+
+        Assert.False(console.IsEnabled(LogLevel.Trace));
+        Assert.False(console.IsEnabled(LogLevel.Debug));
+        Assert.True(console.IsEnabled(LogLevel.Information));
+
+        var recorder = new Recorder();
+        factory.AddProvider(recorder);
+        var both = factory.CreateLogger("bdl.both");
+        both.LogDebug("reaches the provider added");
+        Assert.Contains(recorder.All, line => line.Category == "bdl.both" && line.Level == LogLevel.Debug);
     }
 
     [Fact]

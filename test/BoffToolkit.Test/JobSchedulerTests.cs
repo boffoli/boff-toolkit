@@ -54,7 +54,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback(() => { wasCallbackInvoked = true; }) // a statement, so the Action overload (an expression would be a Func<bool>)
@@ -83,7 +83,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback<string>((p) => receivedParam = p, param)
@@ -112,7 +112,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback(() => result = 42)
@@ -142,7 +142,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback<int, int>((p) => result = p * 2, param)
@@ -171,7 +171,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback(async () => {
@@ -205,7 +205,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback(async (p) => {
@@ -238,7 +238,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback(schedulable)
@@ -300,7 +300,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback(HttpCallFactory.CreateGetCall<string>(server.Url + "get"))
@@ -331,7 +331,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback(HttpCallFactory.CreatePostCall<object, object>(server.Url + "posts", data))
@@ -362,7 +362,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback(HttpCallFactory.CreatePutCall<object, object>(server.Url + "posts/1", data))
@@ -392,7 +392,7 @@ namespace BoffToolkit.Test {
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
-                .SetStartTime(DateTime.Now.AddSeconds(1))
+                .SetStartTime(DateTime.Now)
                 .SetNoEnd()
                 .SetPeriod(periodRule)
                 .SetCallback(HttpCallFactory.CreateDeleteCall<object>(server.Url + "posts/1"))

@@ -53,20 +53,31 @@ var scheduler = JobSchedulerBuilderTimeSpan
 ```
 
 ## Scheduling
-Since 3.0.0 a job scheduler keeps to its times, and the schedulers of a process run side by side (before, the runner's
-gate was static, and only the first scheduler started ever ran):
+Since 3.0.0 a job scheduler keeps to its times and to its rule:
 
-- the first run comes at the start time (`SetStartTime`), or at once when the start time has passed; each next run at the
-  period rule's next occurrence after the run before;
-- no run comes after the end time (`SetEnd`): there the scheduler stops by itself, and `IsRunning()` says `false`;
-- `Stop()` cancels the background task, which ends without an exception; `Dispose()` also waits for it to end; a
-  scheduler stopped can be started again, and runs again.
+- the schedulers of a process run side by side (before, only the first scheduler started ever ran);
+- the first run: for a period (`CreateTimeSpanPeriodRule`), at the start time (`SetStartTime`), or at once when the start
+  time has passed; for a daily, weekly, monthly or annual rule, at the rule's first occurrence at or after the later of
+  the start time and the moment of `Start()` (before, the start time was ignored: a period ran one period after
+  `Start()`, a calendar rule at its first occurrence after `Start()`);
+- each next run at the rule's next occurrence after the scheduled moment of the run before, not after the clock, so a
+  period does not drift; occurrences missed while the machine slept or was busy make one run;
+- the end time (`SetEnd`): no run scheduled after it, a run due at it still comes, and there the scheduler stops by
+  itself and `IsRunning()` says `false` (before, the end time was ignored);
+- no overlap: a run does not start while the callback of the run before still runs; it is skipped, and the next run comes
+  at the rule's next occurrence;
+- no callback after a stop: a wait that ends after `Stop()` starts no callback; `Stop()` cancels the background task,
+  which ends without an exception; `Dispose()` also waits for it to end, and called from several threads at once stops
+  the scheduler once, without an exception; a scheduler stopped can be started again, and runs again;
+- an annual rule on 29 February runs on 28 February in a year without it (before, it threw); a day its month never has
+  (30 February, 31 April) is refused when the rule is made;
+- an HTTP callback (`HttpCallFactory`) is awaited, and holds no thread while it waits for the answer.
 
 ## Console
-Since 3.0.0 nothing in the package writes to the console: the `BOFF_JSON_VALIDATOR_VERBOSE` mode of `SchemaValidator`
-is gone, an HTTP call no longer prints the answer it reads (one it cannot read still throws `InvalidOperationException`
-with the `JsonReaderException` inside), and the configuration manager gives its configuration as indented JSON with
-`ToJson()` instead of printing it with `PrintConfigAsJson()`.
+Since 3.0.0 nothing in the package writes to the console: the `BOFF_JSON_VALIDATOR_VERBOSE` switch of
+`SchemaValidator` is gone, and an HTTP call no longer prints the answer it reads (one it cannot read still throws
+`InvalidOperationException` with the `JsonReaderException` inside). Inside the package, the configuration manager gives
+its configuration as indented JSON (`ToJson()`) instead of printing it.
 
 ## Installation
 Install via NuGet:

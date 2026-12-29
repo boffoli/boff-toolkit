@@ -27,6 +27,12 @@ namespace BoffToolkit.Scheduling.Internal.Contexts {
         public ICallbackAdapter CallbackAdapter { get; }
 
         /// <summary>
+        /// The gate of this scheduler's scheduling loop: at most one loop of this scheduler runs at a time. Each scheduler
+        /// has its own, so that the schedulers of a process never wait for one another.
+        /// </summary>
+        public SemaphoreSlim RunnerGate { get; } = new(1, 1);
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="JobSchedulerContext"/> class.
         /// </summary>
         /// <param name="startTime">The start time of the job.</param>

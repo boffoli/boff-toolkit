@@ -7,9 +7,6 @@ namespace BoffToolkit.Scheduling.Internal.TaskManagers;
 /// Manages the execution of scheduled tasks, handling timing and callback execution.
 /// </summary>
 internal static class JobSchedulingTaskRunner {
-    private static readonly SemaphoreSlim _semaphore = new(1, 1);
-    private static bool _isRunning = false;
-
     /// <summary>
     /// Executes the scheduling task asynchronously.
     /// </summary>
@@ -23,20 +20,13 @@ internal static class JobSchedulingTaskRunner {
         Func<bool> isPaused,
         ILogger logger) {
 
-        // Tentativo di acquisire il semaforo senza attesa
-        if (!await _semaphore.WaitAsync(0)) {
+        // One loop per scheduler: the gate is the scheduler's own, so the schedulers of a process run side by side.
+        if (!await context.RunnerGate.WaitAsync(0)) {
             logger.LogWarning("RunAsync is already running.");
             return;
         }
 
         try {
-            if (_isRunning) {
-                logger.LogWarning("RunAsync is already running.");
-                return;
-            }
-
-            _isRunning = true;
-
             while (!token.IsCancellationRequested) {
                 var now = DateTime.Now;
                 var nextExecution = CalculateNextExecutionTime(context, now, logger);
@@ -64,8 +54,7 @@ internal static class JobSchedulingTaskRunner {
             logger.LogError(ex, "Unexpected error.");
         }
         finally {
-            _isRunning = false;
-            _semaphore.Release();
+            context.RunnerGate.Release();
         }
     }
 

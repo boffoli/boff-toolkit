@@ -98,7 +98,7 @@ public sealed class InjectedLoggerTests {
 
     [Fact]
     public void A_scheduler_given_a_logger_writes_its_lines_to_it_and_without_one_to_the_null_logger() {
-        // Never started: the runner's semaphore is shared by every scheduler of the process, and the timed cases use it.
+        // Never started: the lines of the stopped state are enough, and no callback runs.
         var logger = new RecordingLogger();
         using var logged = Scheduler(step => step.WithLogger(logger));
 

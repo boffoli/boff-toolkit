@@ -262,6 +262,39 @@ namespace BoffToolkit.Test {
             Assert.Equal(expectedResult, completedWith);
         }
 
+        /// <summary>
+        /// Two schedulers of the same process run at the same time: each one invokes its own callback while the other is
+        /// running. Before this was fixed the runner's gate was static, so the second scheduler's runner returned at once and its
+        /// callback never ran, while <see cref="IJobScheduler.IsRunning"/> still said it was running.
+        /// </summary>
+        [Fact]
+        public async Task Two_schedulers_run_at_the_same_time() {
+            // Arrange
+            var first = Signal();
+            var second = Signal();
+            using var one = Started(first);
+            using var other = Started(second);
+
+            // Act and assert: neither is stopped while the other is awaited.
+            await WaitForAsync(first, "the first of two schedulers running together");
+            await WaitForAsync(second, "the second of two schedulers running together");
+            Assert.True(one.IsRunning());
+            Assert.True(other.IsRunning());
+
+            IJobScheduler<ITimeSpanPeriodRule> Started(TaskCompletionSource<object?> completed) {
+                var scheduler = JobSchedulerBuilderTimeSpan
+                    .SetStartTime(DateTime.Now)
+                    .SetNoEnd()
+                    .SetPeriod(PeriodRuleFactory.CreateTimeSpanPeriodRule(Period))
+                    .SetCallback(() => { })
+                    .SkipRegistry()
+                    .SetCallbackCompleted((sender, args) => completed.TrySetResult(args.Result))
+                    .Build();
+                scheduler.Start();
+                return scheduler;
+            }
+        }
+
         [Fact]
         public async Task JobScheduler_Should_Invoke_HttpGetCall() {
             // Arrange

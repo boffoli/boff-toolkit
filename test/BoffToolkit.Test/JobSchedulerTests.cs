@@ -1,4 +1,8 @@
 using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
 using System.Threading.Tasks;
 using BoffToolkit.Scheduling;
 using BoffToolkit.Scheduling.HttpCalls;
@@ -6,72 +10,82 @@ using BoffToolkit.Scheduling.PeriodRules;
 using BoffToolkit.Scheduling.Factories;
 
 namespace BoffToolkit.Test {
+    /// <summary>
+    /// The scheduler invokes each kind of callback. Every case waits for the callback's own signal (the completed event,
+    /// or the request a loopback server receives) with a generous timeout, never for a fixed time: a case passes as soon
+    /// as the callback has run, and fails only if it never runs within <see cref="Generous"/>.
+    /// </summary>
     public class JobSchedulerTests {
+        /// <summary>How long a case waits for the callback before it fails; it returns as soon as the callback has run.</summary>
+        private static readonly TimeSpan Generous = TimeSpan.FromSeconds(30);
+
+        /// <summary>The period of the cases: short, so that a case lasts a fraction of a second.</summary>
+        private static readonly TimeSpan Period = TimeSpan.FromMilliseconds(100);
 
         [Fact]
         public async Task JobScheduler_Should_Invoke_DateTimeAsync() {
             // Arrange
             var wasCallbackInvoked = false;
+            var completed = Signal();
             var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(3));
 
-            IJobScheduler<ITimeSpanPeriodRule> scheduler = JobSchedulerBuilderTimeSpan
+            using IJobScheduler<ITimeSpanPeriodRule> scheduler = JobSchedulerBuilderTimeSpan
                 .SetStartTime(DateTime.Now)
-                .SetEnd(DateTime.Now + TimeSpan.FromSeconds(30))
+                .SetEnd(DateTime.Now + TimeSpan.FromMinutes(1))
                 .SetPeriod(periodRule)
                 .SetCallback(() => wasCallbackInvoked = true)
                 .AddToRegistry("1")
                 .SetCallbackCompleted((sender, args) => {
-                    PrintSchedulersState(); // Sostituito Console.WriteLine con il metodo desiderato
+                    PrintSchedulersState();
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
+            await WaitForAsync(completed, "the callback of a scheduler with an end time");
 
-            // Delay execution to allow callbacks to be invoked
-            Console.WriteLine("Scheduler started. Waiting for 1 minutes...");
-            await Task.Delay(TimeSpan.FromMinutes(1)); // Aspetta 5 minuti
-
-            Console.WriteLine("1 minute elapsed. Test completed.");
-
-            // Assert (opzionale, se serve verificare lo stato)
+            // Assert
             Assert.True(wasCallbackInvoked, "The callback should have been invoked.");
         }
 
-
         [Fact]
-        public void JobScheduler_Should_Invoke_Action_Callback() {
+        public async Task JobScheduler_Should_Invoke_Action_Callback() {
             // Arrange
             var wasCallbackInvoked = false;
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
-                .SetCallback(() => wasCallbackInvoked = true)
+                .SetCallback(() => { wasCallbackInvoked = true; }) // a statement, so the Action overload (an expression would be a Func<bool>)
                 .AddToRegistry("sched1")
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: Callback Completed: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
+            var result = await WaitForAsync(completed, "the action");
 
             // Assert
-            WaitForNextOccurrence(periodRule);
             Assert.True(wasCallbackInvoked, "The callback should have been invoked.");
+            Assert.Null(result);
         }
 
         [Fact]
-        public void JobScheduler_Should_Invoke_ActionWithParam_Callback() {
+        public async Task JobScheduler_Should_Invoke_ActionWithParam_Callback() {
             // Arrange
             var param = "test";
             var receivedParam = string.Empty;
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder
+            using var scheduler = JobSchedulerBuilder
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
@@ -79,25 +93,28 @@ namespace BoffToolkit.Test {
                 .AddToRegistry("sched1")
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: Callback Completed with Param: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
             PrintSchedulersState();
+            var result = await WaitForAsync(completed, "the action with a parameter");
 
             // Assert
-            WaitForNextOccurrence(periodRule);
             Assert.Equal(param, receivedParam);
+            Assert.Null(result);
         }
 
         [Fact]
-        public void JobScheduler_Should_Invoke_Func_Callback() {
+        public async Task JobScheduler_Should_Invoke_Func_Callback() {
             // Arrange
             var result = 0;
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
@@ -105,26 +122,29 @@ namespace BoffToolkit.Test {
                 .AddToRegistry("sched1")
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: Callback Completed with Result: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
             PrintSchedulersState();
+            var completedWith = await WaitForAsync(completed, "the function");
 
             // Assert
-            WaitForNextOccurrence(periodRule);
             Assert.Equal(42, result);
+            Assert.Equal(42, completedWith);
         }
 
         [Fact]
-        public void JobScheduler_Should_Invoke_FuncWithParam_Callback() {
+        public async Task JobScheduler_Should_Invoke_FuncWithParam_Callback() {
             // Arrange
             var param = 10;
             var result = 0;
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
@@ -132,25 +152,28 @@ namespace BoffToolkit.Test {
                 .AddToRegistry("sched1")
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: Callback Completed with Result: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
             PrintSchedulersState();
+            var completedWith = await WaitForAsync(completed, "the function with a parameter");
 
             // Assert
-            WaitForNextOccurrence(periodRule);
             Assert.Equal(20, result);
+            Assert.Equal(20, completedWith);
         }
 
         [Fact]
         public async Task JobScheduler_Should_Invoke_TaskFunc_CallbackAsync() {
             // Arrange
             var result = 0;
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
@@ -162,17 +185,18 @@ namespace BoffToolkit.Test {
                 .AddToRegistry("sched1")
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: Async Callback Completed with Result: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
-
             PrintSchedulersState();
+            var completedWith = await WaitForAsync(completed, "the asynchronous function");
 
-            // Assert
-            await WaitForNextOccurrenceAsync(periodRule);
+            // Assert: the completed event comes after the awaited task, with its result.
             Assert.Equal(42, result);
+            Assert.Equal(42, completedWith);
         }
 
         [Fact]
@@ -180,9 +204,10 @@ namespace BoffToolkit.Test {
             // Arrange
             var param = 10;
             var result = 0;
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
@@ -193,27 +218,29 @@ namespace BoffToolkit.Test {
                 .AddToRegistry("sched1", true)
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: Async Callback with Param Completed with Result: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
-
             PrintSchedulersState();
+            var completedWith = await WaitForAsync(completed, "the asynchronous function with a parameter");
 
             // Assert
-            await WaitForNextOccurrenceAsync(periodRule);
             Assert.Equal(20, result);
+            Assert.Equal(20, completedWith);
         }
 
         [Fact]
-        public void JobScheduler_Should_Invoke_ISchedulable_Callback() {
+        public async Task JobScheduler_Should_Invoke_ISchedulable_Callback() {
             // Arrange
             var schedulable = new SchedulableStub();
             var expectedResult = 42;
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
@@ -221,145 +248,153 @@ namespace BoffToolkit.Test {
                 .AddToRegistry("sched1", true)
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: ISchedulable Callback Completed with Result: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
-
             PrintSchedulersState();
+            var completedWith = await WaitForAsync(completed, "the schedulable");
 
             // Assert
-            WaitForNextOccurrence(periodRule);
             Assert.Equal(expectedResult, schedulable.Result);
+            Assert.Equal(expectedResult, completedWith);
         }
 
         [Fact]
-        public void JobScheduler_Should_Invoke_HttpGetCall() {
+        public async Task JobScheduler_Should_Invoke_HttpGetCall() {
             // Arrange
-            var url = "https://send.araneacloud.it/mail/sendemailtest.php";
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            await using var server = LoopbackServer.Start("ok");
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
-                .SetCallback(HttpCallFactory.CreateGetCall<string>(url))
+                .SetCallback(HttpCallFactory.CreateGetCall<string>(server.Url + "get"))
                 .AddToRegistry("sched1", true)
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: GET Callback Completed with Result: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
-
             PrintSchedulersState();
+            var request = await WaitForAsync(server.FirstRequest, "the GET request");
+            var result = await WaitForAsync(completed, "the GET call");
 
             // Assert
-            WaitForNextOccurrence(periodRule);
-            // Add assertion for expected result if applicable
-            Assert.NotNull(scheduler); // Example assertion
+            Assert.Equal(("GET", "/get", ""), request);
+            Assert.Equal("ok", result);
         }
 
         [Fact]
-        public void JobScheduler_Should_Invoke_HttpPostCall() {
+        public async Task JobScheduler_Should_Invoke_HttpPostCall() {
             // Arrange
-            var url = "https://jsonplaceholder.typicode.com/posts";
+            await using var server = LoopbackServer.Start("{\"id\":101}");
             var data = new { title = "foo", body = "bar", userId = 1 };
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
-                .SetCallback(HttpCallFactory.CreatePostCall<object, object>(url, data))
+                .SetCallback(HttpCallFactory.CreatePostCall<object, object>(server.Url + "posts", data))
                 .AddToRegistry("sched1", true)
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: POST Callback Completed with Result: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
-
             PrintSchedulersState();
+            var request = await WaitForAsync(server.FirstRequest, "the POST request");
+            var result = await WaitForAsync(completed, "the POST call");
 
             // Assert
-            WaitForNextOccurrence(periodRule);
-            // Add assertion for expected result if applicable
-            Assert.NotNull(scheduler); // Example assertion
+            Assert.Equal(("POST", "/posts", "{\"title\":\"foo\",\"body\":\"bar\",\"userId\":1}"), request);
+            Assert.Contains("101", result?.ToString(), StringComparison.Ordinal);
         }
 
         [Fact]
-        public void JobScheduler_Should_Invoke_HttpPutCall() {
+        public async Task JobScheduler_Should_Invoke_HttpPutCall() {
             // Arrange
-            var url = "https://jsonplaceholder.typicode.com/posts/1";
+            await using var server = LoopbackServer.Start("{\"id\":1}");
             var data = new { id = 1, title = "foo", body = "bar", userId = 1 };
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
-                .SetCallback(HttpCallFactory.CreatePutCall<object, object>(url, data))
+                .SetCallback(HttpCallFactory.CreatePutCall<object, object>(server.Url + "posts/1", data))
                 .AddToRegistry("sched1")
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: PUT Callback Completed with Result: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
-
             PrintSchedulersState();
+            var request = await WaitForAsync(server.FirstRequest, "the PUT request");
+            var result = await WaitForAsync(completed, "the PUT call");
 
             // Assert
-            WaitForNextOccurrence(periodRule);
-            // Add assertion for expected result if applicable
-            Assert.NotNull(scheduler); // Example assertion
+            Assert.Equal(("PUT", "/posts/1", "{\"id\":1,\"title\":\"foo\",\"body\":\"bar\",\"userId\":1}"), request);
+            Assert.Contains("\"id\"", result?.ToString(), StringComparison.Ordinal);
         }
 
         [Fact]
-        public void JobScheduler_Should_Invoke_HttpDeleteCall() {
+        public async Task JobScheduler_Should_Invoke_HttpDeleteCall() {
             // Arrange
-            var url = "https://jsonplaceholder.typicode.com/posts/1";
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(TimeSpan.FromSeconds(1));
+            await using var server = LoopbackServer.Start("{}");
+            var completed = Signal();
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
 
-            var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
+            using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now.AddSeconds(1))
                 .SetNoEnd()
                 .SetPeriod(periodRule)
-                .SetCallback(HttpCallFactory.CreateDeleteCall<object>(url))
+                .SetCallback(HttpCallFactory.CreateDeleteCall<object>(server.Url + "posts/1"))
                 .AddToRegistry("sched1")
                 .SetCallbackCompleted((sender, args) => {
                     Console.WriteLine($"{DateTime.Now}: DELETE Callback Completed with Result: " + args.Result);
+                    completed.TrySetResult(args.Result);
                 })
                 .Build();
 
             // Act
             scheduler.Start();
-
             PrintSchedulersState();
+            var request = await WaitForAsync(server.FirstRequest, "the DELETE request");
+            var result = await WaitForAsync(completed, "the DELETE call");
 
             // Assert
-            WaitForNextOccurrence(periodRule);
-            // Add assertion for expected result if applicable
-            Assert.NotNull(scheduler); // Example assertion
+            Assert.Equal(("DELETE", "/posts/1", ""), request);
+            Assert.NotNull(result);
         }
 
-        private static void WaitForNextOccurrence(ITimeSpanPeriodRule periodRule) {
-            var now = DateTime.Now;
-            var nextOccurrence = periodRule.GetNextOccurrence(now);
-            var delayToNextOccurrence = nextOccurrence - now + TimeSpan.FromSeconds(10); // Aggiunge un buffer di 10 secondi
-            Task.Delay(delayToNextOccurrence).Wait();
-        }
+        private static TaskCompletionSource<object?> Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        private static async Task WaitForNextOccurrenceAsync(ITimeSpanPeriodRule periodRule) {
-            var now = DateTime.Now;
-            var nextOccurrence = periodRule.GetNextOccurrence(now);
-            var delayToNextOccurrence = nextOccurrence - now + TimeSpan.FromSeconds(10); // Aggiunge un buffer di 10 secondi
-            await Task.Delay(delayToNextOccurrence);
+        /// <summary>Waits for <paramref name="signal"/> at most <see cref="Generous"/>; fails the case if it never comes.</summary>
+        private static async Task<T> WaitForAsync<T>(TaskCompletionSource<T> signal, string what) {
+            try {
+                return await signal.Task.WaitAsync(Generous);
+            }
+            catch (TimeoutException) {
+                Assert.Fail($"{what} did not run within {Generous.TotalSeconds} seconds.");
+                throw;
+            }
         }
 
         private class SchedulableStub : ISchedulable<int> {
@@ -367,6 +402,88 @@ namespace BoffToolkit.Test {
             public int Execute() {
                 Result = 42;
                 return Result;
+            }
+        }
+
+        /// <summary>
+        /// An HTTP server on the loopback address, so that the HTTP cases need no network: it answers every request with
+        /// the same body, and keeps the method, the path and the body of the first one.
+        /// </summary>
+        private sealed class LoopbackServer : IAsyncDisposable {
+            private readonly HttpListener _listener;
+            private readonly string _answer;
+            private readonly Task _loop;
+
+            public string Url { get; }
+
+            public TaskCompletionSource<(string Method, string Path, string Body)> FirstRequest { get; } =
+                new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            private LoopbackServer(HttpListener listener, string url, string answer) {
+                _listener = listener;
+                _answer = answer;
+                Url = url;
+                _loop = Task.Run(ServeAsync);
+            }
+
+            public static LoopbackServer Start(string answer) {
+                for (var attempt = 1; ; attempt++) {
+                    var url = $"http://127.0.0.1:{FreePort()}/";
+                    var listener = new HttpListener();
+                    listener.Prefixes.Add(url);
+                    try {
+                        listener.Start();
+                        return new LoopbackServer(listener, url, answer);
+                    }
+                    catch (HttpListenerException) when (attempt < 5) {
+                        listener.Close(); // the port was taken in the meantime: another one
+                    }
+                }
+            }
+
+            private static int FreePort() {
+                var probe = new TcpListener(IPAddress.Loopback, 0);
+                probe.Start();
+                try {
+                    return ((IPEndPoint)probe.LocalEndpoint).Port;
+                }
+                finally {
+                    probe.Stop();
+                }
+            }
+
+            private async Task ServeAsync() {
+                while (_listener.IsListening) {
+                    HttpListenerContext context;
+                    try {
+                        context = await _listener.GetContextAsync();
+                    }
+                    catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException) {
+                        return; // stopped
+                    }
+
+                    try {
+                        using (var reader = new StreamReader(context.Request.InputStream, context.Request.ContentEncoding)) {
+                            var body = await reader.ReadToEndAsync();
+                            FirstRequest.TrySetResult((context.Request.HttpMethod, context.Request.Url!.AbsolutePath, body));
+                        }
+
+                        var bytes = System.Text.Encoding.UTF8.GetBytes(_answer);
+                        context.Response.ContentType = "application/json";
+                        context.Response.ContentLength64 = bytes.Length;
+                        await context.Response.OutputStream.WriteAsync(bytes);
+                        context.Response.Close();
+                    }
+                    catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or IOException) {
+                        // the client went away, or the server is stopping
+                    }
+                }
+            }
+
+            public async ValueTask DisposeAsync() {
+                _listener.Stop();
+                _listener.Close();
+                await _loop;
             }
         }
 

@@ -38,12 +38,12 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
 
         /// <summary>
         /// The day in the year of <paramref name="fromTime"/>, at midnight, or in the year the interval later when that has
-        /// passed (or is <paramref name="fromTime"/> itself and <paramref name="inclusive"/> is <c>false</c>).
+        /// passed (the next year for the first occurrence, BRS-BTK-POST-2) (or is <paramref name="fromTime"/> itself and <paramref name="inclusive"/> is <c>false</c>).
         /// </summary>
         private DateTime Occurrence(DateTime fromTime, bool inclusive) {
             var nextDate = InYear(fromTime.Year, fromTime.Kind);
             if (nextDate < fromTime || (!inclusive && nextDate == fromTime)) {
-                nextDate = InYear(fromTime.Year + _yearsInterval, fromTime.Kind);
+                nextDate = InYear(fromTime.Year + (inclusive ? 1 : _yearsInterval), fromTime.Kind);
             }
 
             return nextDate;

@@ -39,7 +39,7 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
 
         /// <summary>
         /// The first day of the week from the day of <paramref name="fromTime"/>, at midnight, or the interval later when
-        /// that has passed (or is <paramref name="fromTime"/> itself and <paramref name="inclusive"/> is <c>false</c>).
+        /// that has passed (one week later for the first occurrence, BRS-BTK-POST-2) (or is <paramref name="fromTime"/> itself and <paramref name="inclusive"/> is <c>false</c>).
         /// </summary>
         private DateTime Occurrence(DateTime fromTime, bool inclusive) {
             var nextDate = fromTime.Date;
@@ -50,7 +50,7 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
             }
 
             if (nextDate < fromTime || (!inclusive && nextDate == fromTime)) {
-                nextDate = nextDate.AddDays(7 * _weeksInterval);
+                nextDate = nextDate.AddDays(7 * (inclusive ? 1 : _weeksInterval));
             }
 
             return nextDate;

@@ -58,7 +58,8 @@ Since 3.0.0 a job scheduler keeps to its times and to its rule:
 - the schedulers of a process run side by side (before, only the first scheduler started ever ran);
 - the first run: for a period (`CreateTimeSpanPeriodRule`), at the start time (`SetStartTime`), or at once when the start
   time has passed; for a daily, weekly, monthly or annual rule, at the rule's first occurrence at or after the later of
-  the start time and the moment of `Start()` (before, the start time was ignored: a period ran one period after
+  the start time and the moment of `Start()`, a day, a week, a month or a year after a passed one and never a whole
+  interval later, because the interval counts from the first run (before, the start time was ignored: a period ran one period after
   `Start()`, a calendar rule at its first occurrence after `Start()`);
 - each next run at the rule's next occurrence after the scheduled moment of the run before, not after the clock, so a
   period does not drift; occurrences missed while the machine slept or was busy make one run;

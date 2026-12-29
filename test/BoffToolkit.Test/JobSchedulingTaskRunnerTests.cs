@@ -59,6 +59,23 @@ namespace BoffToolkit.Test {
         }
 
         /// <summary>
+        /// BRS-BTK-POST-2: when the rule's occurrence of this day, week, month or year has passed, the first run is the next
+        /// one a day, a week, a month or a year later, never a whole interval later: the interval counts from the first run.
+        /// </summary>
+        [Fact]
+        public void The_first_occurrence_after_a_passed_one_is_one_unit_later_not_a_whole_interval() {
+            // Morning is Tuesday 29 December 2026 at 9; each rule's occurrence of this day, week, month or year has passed.
+            Assert.Equal(Morning.Date.AddDays(1).AddHours(8),
+                JobSchedulingTaskRunner.FirstRun(PeriodRuleFactory.CreateDailyPeriodRule(new DateTime(2000, 1, 1, 8, 0, 0), 3), Morning, Morning));
+            Assert.Equal(new DateTime(2027, 1, 4),
+                JobSchedulingTaskRunner.FirstRun(PeriodRuleFactory.CreateWeeklyPeriodRule(DayOfWeek.Monday, 2), Morning.Date.AddDays(-1).AddHours(1), Morning));
+            Assert.Equal(new DateTime(2027, 1, 5),
+                JobSchedulingTaskRunner.FirstRun(PeriodRuleFactory.CreateMonthlyPeriodRule(5, 3), Morning, Morning));
+            Assert.Equal(new DateTime(2027, 3, 1),
+                JobSchedulingTaskRunner.FirstRun(PeriodRuleFactory.CreateAnnualPeriodRule(3, 1, 4), Morning, Morning));
+        }
+
+        /// <summary>
         /// BRS-BTK-POST-2: the weekly, monthly and annual rules' first runs are their first occurrences at or after the start.
         /// </summary>
         [Fact]

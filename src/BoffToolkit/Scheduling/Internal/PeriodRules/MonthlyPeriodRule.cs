@@ -30,14 +30,14 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
         public DateTime GetFirstOccurrence(DateTime fromTime) => Occurrence(fromTime, inclusive: true);
 
         /// <summary>
-        /// The day in the month of <paramref name="fromTime"/>, at midnight, or the interval later when that has passed (or
+        /// The day in the month of <paramref name="fromTime"/>, at midnight, or the interval later when that has passed (one month later for the first occurrence, BRS-BTK-POST-2) (or
         /// is <paramref name="fromTime"/> itself and <paramref name="inclusive"/> is <c>false</c>).
         /// </summary>
         private DateTime Occurrence(DateTime fromTime, bool inclusive) {
             var nextDate = CalculateNextDate(fromTime);
 
             if (nextDate < fromTime || (!inclusive && nextDate == fromTime)) {
-                nextDate = nextDate.AddMonths(_monthsInterval);
+                nextDate = nextDate.AddMonths(inclusive ? 1 : _monthsInterval);
                 nextDate = CalculateNextDate(nextDate);
             }
 

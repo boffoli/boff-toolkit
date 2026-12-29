@@ -6,7 +6,8 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
     internal interface IFirstOccurrence {
         /// <summary>
         /// The rule's first occurrence at or after <paramref name="fromTime"/>: <paramref name="fromTime"/> itself when it is
-        /// an occurrence, otherwise the rule's next occurrence after it.
+        /// an occurrence, otherwise the first day (or time of day) of the rule after it, one day, week, month or year later
+        /// and never a whole interval later: the interval counts from the first run.
         /// </summary>
         /// <param name="fromTime">The moment from which the occurrence is searched, included.</param>
         /// <returns>The first occurrence at or after <paramref name="fromTime"/>.</returns>

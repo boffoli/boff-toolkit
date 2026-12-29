@@ -4,7 +4,7 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
     /// <summary>
     /// Implements a weekly period rule with the ability to specify an interval of weeks.
     /// </summary>
-    internal class WeeklyPeriodRule : IWeeklyPeriodRule {
+    internal class WeeklyPeriodRule : IWeeklyPeriodRule, IFirstOccurrence {
         private const int DefaultInterval = 1; // Default interval of 1 week
 
         private readonly DayOfWeek _dayOfWeek;
@@ -32,7 +32,16 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
         }
 
         /// <inheritdoc />
-        public DateTime GetNextOccurrence(DateTime fromTime) {
+        public DateTime GetNextOccurrence(DateTime fromTime) => Occurrence(fromTime, inclusive: false);
+
+        /// <inheritdoc />
+        public DateTime GetFirstOccurrence(DateTime fromTime) => Occurrence(fromTime, inclusive: true);
+
+        /// <summary>
+        /// The first day of the week from the day of <paramref name="fromTime"/>, at midnight, or the interval later when
+        /// that has passed (or is <paramref name="fromTime"/> itself and <paramref name="inclusive"/> is <c>false</c>).
+        /// </summary>
+        private DateTime Occurrence(DateTime fromTime, bool inclusive) {
             var nextDate = fromTime.Date;
 
             // Find the next occurrence of the specified day of the week
@@ -40,8 +49,7 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
                 nextDate = nextDate.AddDays(1);
             }
 
-            // Add the weekly interval if the next date is less than or equal to `fromTime`
-            if (nextDate <= fromTime) {
+            if (nextDate < fromTime || (!inclusive && nextDate == fromTime)) {
                 nextDate = nextDate.AddDays(7 * _weeksInterval);
             }
 

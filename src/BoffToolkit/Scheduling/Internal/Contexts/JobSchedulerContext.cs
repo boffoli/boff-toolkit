@@ -33,6 +33,19 @@ namespace BoffToolkit.Scheduling.Internal.Contexts {
         public SemaphoreSlim RunnerGate { get; } = new(1, 1);
 
         /// <summary>
+        /// The run whose callback started last, or <c>null</c> before the first one; only the loop that holds
+        /// <see cref="RunnerGate"/> writes it. A run does not start while this one has not completed (BRS-BTK-POST-8), also
+        /// across a stop and a start.
+        /// </summary>
+        public Task? LastRun { get; set; }
+
+        /// <summary>
+        /// The wait the loop makes between two runs, a part at a time: <see cref="Task.Delay(TimeSpan, CancellationToken)"/>.
+        /// A seam for the tests only, which replace it to reach a moment that real time cannot (BRS-BTK-POST-7).
+        /// </summary>
+        internal Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="JobSchedulerContext"/> class.
         /// </summary>
         /// <param name="startTime">The start time of the job.</param>

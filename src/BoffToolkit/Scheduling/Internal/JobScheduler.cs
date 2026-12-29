@@ -13,7 +13,7 @@ namespace BoffToolkit.Scheduling.Internal {
 
         private readonly StateContext _context;
         private readonly JobSchedulerTaskManager _taskManager;
-        private bool _disposed;
+        private int _disposed; // 1 once a dispose has begun; set with Interlocked, so that one dispose of many stops the scheduler
 
         /// <inheritdoc />
         public DateTime StartTime { get; }
@@ -99,7 +99,7 @@ namespace BoffToolkit.Scheduling.Internal {
         public bool IsRunning() => _context.IsRunning();
 
         /// <inheritdoc />
-        public bool IsDisposed() => _disposed;
+        public bool IsDisposed() => Volatile.Read(ref _disposed) == 1;
 
         /// <inheritdoc />
         public void Dispose() {
@@ -110,11 +110,12 @@ namespace BoffToolkit.Scheduling.Internal {
         /// <summary>
         /// Releases resources used by the <see cref="JobScheduler{TPeriodRule}"/> instance: stops it, and waits for its
         /// background task to end (BRS-BTK-POST-4). The task runs on the thread pool and never waits for a callback, so the
-        /// wait is short, also from a callback of this scheduler.
+        /// wait is short, also from a callback of this scheduler. Called from several threads at once, only the first
+        /// stops the scheduler, and the others return at once, without an exception (BRS-BTK-POST-10).
         /// </summary>
         /// <param name="disposing">Indicates whether the method is being called from <see cref="Dispose()"/>.</param>
         protected virtual void Dispose(bool disposing) {
-            if (_disposed) {
+            if (Interlocked.Exchange(ref _disposed, 1) == 1) {
                 return;
             }
 
@@ -122,8 +123,6 @@ namespace BoffToolkit.Scheduling.Internal {
                 _context.Stop();
                 _taskManager.Run.GetAwaiter().GetResult(); // never faulted: the run catches its exceptions
             }
-
-            _disposed = true;
         }
 
         /// <summary>

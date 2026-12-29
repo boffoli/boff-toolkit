@@ -13,7 +13,7 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
     /// </remarks>
     /// <param name="timeOfDay">The time of day for the event as a <see cref="DateTime"/>.</param>
     /// <param name="daysInterval">The interval in days between occurrences. Default is 1 day.</param>
-    internal class DailyPeriodRule(DateTime timeOfDay, int daysInterval = DailyPeriodRule.DefaultInterval) : IDailyPeriodRule {
+    internal class DailyPeriodRule(DateTime timeOfDay, int daysInterval = DailyPeriodRule.DefaultInterval) : IDailyPeriodRule, IFirstOccurrence {
         private const int DefaultInterval = 1;
 
         private readonly TimeSpan _timeOfDay = (timeOfDay.TimeOfDay >= TimeSpan.Zero && timeOfDay.TimeOfDay < TimeSpan.FromDays(1))
@@ -24,11 +24,18 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
                 : throw new ArgumentException("The daily interval must be greater than zero.", nameof(daysInterval));
 
         /// <inheritdoc />
-        public DateTime GetNextOccurrence(DateTime fromTime) {
-            var nextDate = fromTime.Date.Add(_timeOfDay);
+        public DateTime GetNextOccurrence(DateTime fromTime) => Occurrence(fromTime, inclusive: false);
 
-            // Adjust the date if the calculated occurrence is in the past
-            if (nextDate <= fromTime) {
+        /// <inheritdoc />
+        public DateTime GetFirstOccurrence(DateTime fromTime) => Occurrence(fromTime, inclusive: true);
+
+        /// <summary>
+        /// The time of day on the day of <paramref name="fromTime"/>, or the interval later when that has passed (or is
+        /// <paramref name="fromTime"/> itself and <paramref name="inclusive"/> is <c>false</c>).
+        /// </summary>
+        private DateTime Occurrence(DateTime fromTime, bool inclusive) {
+            var nextDate = fromTime.Date.Add(_timeOfDay);
+            if (nextDate < fromTime || (!inclusive && nextDate == fromTime)) {
                 nextDate = nextDate.AddDays(_daysInterval);
             }
 

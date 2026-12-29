@@ -13,7 +13,7 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
     /// </remarks>
     /// <param name="dayOfMonth">The day of the month (1-31).</param>
     /// <param name="monthsInterval">The interval in months between occurrences. Default is 1 month.</param>
-    internal class MonthlyPeriodRule(int dayOfMonth, int monthsInterval = MonthlyPeriodRule.DefaultInterval) : IMonthlyPeriodRule {
+    internal class MonthlyPeriodRule(int dayOfMonth, int monthsInterval = MonthlyPeriodRule.DefaultInterval) : IMonthlyPeriodRule, IFirstOccurrence {
         private const int DefaultInterval = 1;
 
         private readonly int _dayOfMonth = (dayOfMonth >= 1 && dayOfMonth <= 31)
@@ -24,11 +24,19 @@ namespace BoffToolkit.Scheduling.Internal.PeriodRules {
                 : throw new ArgumentException("The interval in months must be greater than zero.", nameof(monthsInterval));
 
         /// <inheritdoc />
-        public DateTime GetNextOccurrence(DateTime fromTime) {
+        public DateTime GetNextOccurrence(DateTime fromTime) => Occurrence(fromTime, inclusive: false);
+
+        /// <inheritdoc />
+        public DateTime GetFirstOccurrence(DateTime fromTime) => Occurrence(fromTime, inclusive: true);
+
+        /// <summary>
+        /// The day in the month of <paramref name="fromTime"/>, at midnight, or the interval later when that has passed (or
+        /// is <paramref name="fromTime"/> itself and <paramref name="inclusive"/> is <c>false</c>).
+        /// </summary>
+        private DateTime Occurrence(DateTime fromTime, bool inclusive) {
             var nextDate = CalculateNextDate(fromTime);
 
-            // If the next date is less than or equal to fromTime, advance by the interval of months
-            if (nextDate <= fromTime) {
+            if (nextDate < fromTime || (!inclusive && nextDate == fromTime)) {
                 nextDate = nextDate.AddMonths(_monthsInterval);
                 nextDate = CalculateNextDate(nextDate);
             }

@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using BoffToolkit.Scheduling.HttpCalls;
+using BoffToolkit.Scheduling.Internal.HttpCalls;
 
 namespace BoffToolkit.Scheduling.Internal.Callbacks {
     /// <summary>
@@ -152,7 +153,10 @@ namespace BoffToolkit.Scheduling.Internal.Callbacks {
                 result = _funcWithParam(_param!);
             }
             else if (_schedulable != null) {
-                result = _schedulable.Execute();
+                // An HTTP call of the package is awaited through its asynchronous path, never blocked on (BRS-BTK-POST-11).
+                result = _schedulable is IAsyncHttpCall<TResult> httpCall
+                    ? await httpCall.ExecuteAsync().ConfigureAwait(false)
+                    : _schedulable.Execute();
             }
             else if (_schedulableWithParam != null) {
                 result = _schedulableWithParam.Execute(_param!);

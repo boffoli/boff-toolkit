@@ -7,7 +7,7 @@ namespace BoffToolkit.Scheduling.Internal.HttpCalls {
     /// Abstract base class for handling schedulable HTTP calls.
     /// </summary>
     /// <typeparam name="TResult">The type of the result produced by the HTTP call.</typeparam>
-    internal abstract class HttpCallBase<TResult> : IHttpCall<TResult> {
+    internal abstract class HttpCallBase<TResult> : IHttpCall<TResult>, IAsyncHttpCall<TResult> {
         /// <summary>
         /// The HTTP client used to send the request.
         /// </summary>
@@ -56,7 +56,7 @@ namespace BoffToolkit.Scheduling.Internal.HttpCalls {
             }
 
             response.EnsureSuccessStatusCode();
-            var content = await response.Content.ReadAsStringAsync();
+            var content = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
 
             if (string.IsNullOrWhiteSpace(content)) {
                 throw new InvalidOperationException("The response content is empty.");
@@ -80,6 +80,16 @@ namespace BoffToolkit.Scheduling.Internal.HttpCalls {
         }
 
         /// <inheritdoc />
+        public async Task<TResult> ExecuteAsync() {
+            using var response = await SendRequestAsync().ConfigureAwait(false);
+            return await HandleResponseAsync(response).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// The synchronous form, for a caller of <see cref="ISchedulable{TResult}"/>: it blocks its thread until the answer.
+        /// The scheduler never calls it: it awaits <see cref="ExecuteAsync"/> (BRS-BTK-POST-11).
+        /// </remarks>
         public TResult Execute() {
             try {
                 var response = SendRequestAsync().GetAwaiter().GetResult();

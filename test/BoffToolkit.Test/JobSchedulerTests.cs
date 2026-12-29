@@ -19,6 +19,12 @@ namespace BoffToolkit.Test {
         /// <summary>The period of the cases: short, so that a case lasts a fraction of a second.</summary>
         private static readonly TimeSpan Period = TimeSpan.FromMilliseconds(100);
 
+        /// <summary>
+        /// The period of the HTTP cases: one hour, so that each case makes one call, its first run, which comes at once
+        /// (BRS-BTK-INV-1).
+        /// </summary>
+        private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
+
         [Fact]
         public async Task JobScheduler_Should_Invoke_DateTimeAsync() {
             // Arrange
@@ -297,7 +303,7 @@ namespace BoffToolkit.Test {
             // Arrange
             await using var server = LoopbackServer.Start("ok");
             var completed = Signal();
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Hour);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now)
@@ -328,7 +334,7 @@ namespace BoffToolkit.Test {
             await using var server = LoopbackServer.Start("{\"id\":101}");
             var data = new { title = "foo", body = "bar", userId = 1 };
             var completed = Signal();
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Hour);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now)
@@ -359,7 +365,7 @@ namespace BoffToolkit.Test {
             await using var server = LoopbackServer.Start("{\"id\":1}");
             var data = new { id = 1, title = "foo", body = "bar", userId = 1 };
             var completed = Signal();
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Hour);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now)
@@ -389,7 +395,7 @@ namespace BoffToolkit.Test {
             // Arrange
             await using var server = LoopbackServer.Start("{}");
             var completed = Signal();
-            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Period);
+            var periodRule = PeriodRuleFactory.CreateTimeSpanPeriodRule(Hour);
 
             using var scheduler = JobSchedulerBuilder<ITimeSpanPeriodRule>
                 .SetStartTime(DateTime.Now)
@@ -412,6 +418,39 @@ namespace BoffToolkit.Test {
             // Assert
             Assert.Equal(("DELETE", "/posts/1", ""), request);
             Assert.NotNull(result);
+        }
+
+        /// <summary>
+        /// BRS-BTK-POST-11: the HTTP call of a run is awaited, never blocked on with a thread held. The loopback server holds
+        /// its answer; the callback adapter's <see cref="BoffToolkit.Scheduling.Internal.Callbacks.CallbackAdapter{TResult, TParam}.ExecuteAsync"/>,
+        /// the method the scheduler's run awaits, returns a pending task while the request waits, and completes once the
+        /// server answers. Before the fix it ran the call's synchronous Execute, which blocked the calling thread on the
+        /// request until the answer came, so ExecuteAsync did not return while the server held.
+        /// </summary>
+        [Fact]
+        public async Task The_HTTP_call_of_a_run_is_awaited_not_blocked_on() {
+            var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using var server = LoopbackServer.Start("ok", answer.Task);
+            var adapter = BoffToolkit.Scheduling.Internal.Callbacks.CallbackAdapter<string, object>.Create(
+                HttpCallFactory.CreateGetCall<string>(server.Url + "get"));
+            var completed = Signal();
+            adapter.CallbackCompleted += (_, args) => completed.TrySetResult(args.Result);
+            var returned = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var caller = new Thread(() => returned.TrySetResult(adapter.ExecuteAsync())) { IsBackground = true };
+
+            try {
+                caller.Start();
+                await WaitForAsync(server.FirstRequest, "the GET request");
+                var execution = await WaitForAsync(returned, "ExecuteAsync returning while the server holds its answer");
+                Assert.False(execution.IsCompleted, "the call completed while the server still held its answer.");
+
+                answer.SetResult(true);
+                await execution.WaitAsync(Generous);
+                Assert.Equal("ok", await WaitForAsync(completed, "the GET call"));
+            }
+            finally {
+                answer.TrySetResult(true);
+            }
         }
 
         private static TaskCompletionSource<object?> Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

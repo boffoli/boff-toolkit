@@ -7,6 +7,7 @@ A powerful toolkit for caching, pooling, configuration, and scheduling tasks.
 - **Scheduling**: Advanced periodic task scheduling.
 - **JSON validation**: `SchemaValidator` checks JSON text, objects and types against a JSON Schema.
 - **Logging**: none of its own since 2.0.0; the pools and the scheduler write to an optional `ILogger` you give them.
+  Since 3.0.0 nothing in the package writes to the console either.
 
 ## JSON validation and licences
 Since 1.9.0 `SchemaValidator` runs on [JsonSchema.Net](https://github.com/json-everything/json-everything) (MIT), held
@@ -51,10 +52,26 @@ var scheduler = JobSchedulerBuilderTimeSpan
     .Build();
 ```
 
+## Scheduling
+Since 3.0.0 a job scheduler keeps to its times, and the schedulers of a process run side by side (before, the runner's
+gate was static, and only the first scheduler started ever ran):
+
+- the first run comes at the start time (`SetStartTime`), or at once when the start time has passed; each next run at the
+  period rule's next occurrence after the run before;
+- no run comes after the end time (`SetEnd`): there the scheduler stops by itself, and `IsRunning()` says `false`;
+- `Stop()` cancels the background task, which ends without an exception; `Dispose()` also waits for it to end; a
+  scheduler stopped can be started again, and runs again.
+
+## Console
+Since 3.0.0 nothing in the package writes to the console: the `BOFF_JSON_VALIDATOR_VERBOSE` mode of `SchemaValidator`
+is gone, an HTTP call no longer prints the answer it reads (one it cannot read still throws `InvalidOperationException`
+with the `JsonReaderException` inside), and the configuration manager gives its configuration as indented JSON with
+`ToJson()` instead of printing it with `PrintConfigAsJson()`.
+
 ## Installation
 Install via NuGet:
 ```sh
-dotnet add package Boff.Toolkit --version 2.0.0
+dotnet add package Boff.Toolkit --version 3.0.0
 ```
 
 ## Support and Contact

@@ -20,12 +20,6 @@ namespace BoffToolkit.Scheduling.Internal.States {
         private const string TaskPausingInfo = "Pausing the currently running task.";
 
         /// <inheritdoc/>
-        public void ApplyState() {
-            // Starts the task when the state transitions to Running
-            _taskManager.Start();
-        }
-
-        /// <inheritdoc/>
         public void Start(StateContext context) {
             HandleAlreadyRunning(context);
         }

@@ -22,12 +22,6 @@ namespace BoffToolkit.Scheduling.Internal.States {
         private const string TaskStoppingInfo = "Stopping the task from the paused state.";
 
         /// <inheritdoc/>
-        public void ApplyState() {
-            // Pauses the task when the state transitions to Paused
-            _taskManager.Pause();
-        }
-
-        /// <inheritdoc/>
         public void Start(StateContext context) {
             if (context == null) {
                 throw new ArgumentNullException(nameof(context), ContextNullErrorMessage);

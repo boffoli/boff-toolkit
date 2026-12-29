@@ -8,8 +8,19 @@ namespace BoffToolkit.Scheduling.Internal.TaskManagers;
 /// </summary>
 internal static class JobSchedulingTaskRunner {
     /// <summary>
-    /// Executes the scheduling task asynchronously.
+    /// The longest single wait: a longer one is made of several, so that a wait of months (an annual rule) is possible, and
+    /// a change of the clock is noticed within this time.
     /// </summary>
+    private static readonly TimeSpan LongestWait = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Executes the scheduling task asynchronously, until <paramref name="token"/> is canceled or the end time is reached.
+    /// </summary>
+    /// <remarks>
+    /// The first run comes at the start time, or at once when the start time has passed (BRS-BTK-POST-2); each next run at
+    /// the period rule's next occurrence after the run before. No run comes after the end time: there the task ends by
+    /// itself (BRS-BTK-POST-3). A cancellation ends the task without an exception.
+    /// </remarks>
     /// <param name="context">The scheduler context containing scheduling details.</param>
     /// <param name="token">The cancellation token to monitor for cancellation requests.</param>
     /// <param name="isPaused">A delegate to check if the scheduler is paused.</param>
@@ -20,34 +31,46 @@ internal static class JobSchedulingTaskRunner {
         Func<bool> isPaused,
         ILogger logger) {
 
-        // One loop per scheduler: the gate is the scheduler's own, so the schedulers of a process run side by side.
-        if (!await context.RunnerGate.WaitAsync(0)) {
-            logger.LogWarning("RunAsync is already running.");
+        // One loop per scheduler: the gate is the scheduler's own, so the schedulers of a process run side by side. A loop
+        // started right after a stop waits here for the loop being stopped to let go.
+        try {
+            await context.RunnerGate.WaitAsync(token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) {
+            logger.LogInformation("Scheduling task was canceled.");
             return;
         }
 
         try {
-            while (!token.IsCancellationRequested) {
-                var now = DateTime.Now;
-                var nextExecution = CalculateNextExecutionTime(context, now, logger);
+            var now = DateTime.Now;
+            var nextExecution = context.StartTime > now ? context.StartTime : now;
+
+            while (true) {
+                if (context.EndTime is { } endTime && nextExecution > endTime) {
+                    logger.LogInformation("The scheduler reached its end time.");
+                    return;
+                }
 
                 // Attende fino alla prossima esecuzione pianificata
-                await WaitUntilNextExecutionAsync(nextExecution, token, logger);
+                await WaitUntilAsync(nextExecution, token).ConfigureAwait(false);
+
+                // A wait longer than expected (a machine asleep) may wake after the end time: no run there.
+                if (context.EndTime is { } end && DateTime.Now > end) {
+                    logger.LogInformation("The scheduler reached its end time.");
+                    return;
+                }
 
                 // Se lo scheduler è in pausa, salta l'esecuzione
-                if (isPaused()) {
-                    continue;
+                if (!isPaused()) {
+                    // Avvia il callback in modalità asincrona, senza attenderlo
+                    _ = Task.Run(() => PerformScheduledTaskAsync(context, logger));
                 }
 
-                // Controlla nuovamente la cancellazione prima di eseguire il callback
-                if (!token.IsCancellationRequested) {
-                    // Avvia il callback in modalità asincrona, senza attenderlo
-                    _ = Task.Run(async () => await PerformScheduledTaskAsync(context, logger));
-                }
+                now = DateTime.Now;
+                nextExecution = CalculateNextExecutionTime(context, nextExecution > now ? nextExecution : now, logger);
             }
         }
-        catch (TaskCanceledException) {
-            // Gestione elegante della cancellazione del task
+        catch (OperationCanceledException) {
             logger.LogInformation("Scheduling task was canceled.");
         }
         catch (Exception ex) {
@@ -59,22 +82,17 @@ internal static class JobSchedulingTaskRunner {
     }
 
     /// <summary>
-    /// Attende fino all'orario di esecuzione pianificato, rispettando eventuali cancellazioni.
+    /// Waits until <paramref name="moment"/> by the clock, never less, in waits of at most <see cref="LongestWait"/>.
     /// </summary>
-    /// <param name="nextExecution">Il prossimo orario pianificato.</param>
-    /// <param name="token">Il token di cancellazione.</param>
-    /// <param name="logger">Il logger dello scheduler.</param>
-    private static async Task WaitUntilNextExecutionAsync(DateTime nextExecution, CancellationToken token, ILogger logger) {
-        var delay = nextExecution - DateTime.Now;
-        if (delay > TimeSpan.Zero) {
-            try {
-                await Task.Delay(delay, token);
-            }
-            catch (TaskCanceledException) {
-                // Il ritardo è stato interrotto a causa di una richiesta di cancellazione
-                logger.LogInformation("Wait was canceled.");
-                throw;
-            }
+    /// <param name="moment">The moment to wait for.</param>
+    /// <param name="token">The cancellation token; a cancellation ends the wait with an <see cref="OperationCanceledException"/>.</param>
+    private static async Task WaitUntilAsync(DateTime moment, CancellationToken token) {
+        token.ThrowIfCancellationRequested();
+        TimeSpan delay;
+        while ((delay = moment - DateTime.Now) > TimeSpan.Zero) {
+            // At least a millisecond: a shorter delay would be zero, and the loop would spin until the moment.
+            var wait = delay > LongestWait ? LongestWait : delay < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : delay;
+            await Task.Delay(wait, token).ConfigureAwait(false);
         }
     }
 

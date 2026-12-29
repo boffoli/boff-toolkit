@@ -22,12 +22,6 @@ namespace BoffToolkit.Scheduling.Internal.States {
         bool IsRunning();
 
         /// <summary>
-        /// Method called when a state becomes active.
-        /// Executes state-specific operations such as starting, pausing, or stopping a task.
-        /// </summary>
-        void ApplyState();
-
-        /// <summary>
         /// Starts the task scheduler.
         /// </summary>
         /// <param name="context">The context of the job scheduler.</param>

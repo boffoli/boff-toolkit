@@ -22,12 +22,6 @@ namespace BoffToolkit.Scheduling.Internal.States {
         private const string TaskAlreadyStoppedWarning = "The task is already stopped.";
 
         /// <inheritdoc/>
-        public void ApplyState() {
-            // Stops the task when the state is set to Stopped
-            _taskManager.Stop();
-        }
-
-        /// <inheritdoc/>
         public void Start(StateContext context) {
             if (context == null) {
                 throw new ArgumentNullException(nameof(context), ContextNullErrorMessage);

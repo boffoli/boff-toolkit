@@ -107,8 +107,6 @@ public sealed class InjectedLoggerTests {
         logged.Stop();
 
         Assert.Contains(logger.Lines, line => line.Level == LogLevel.Warning
-            && line.Text == "Attempted to stop the scheduler, but it is not running.");
-        Assert.Contains(logger.Lines, line => line.Level == LogLevel.Warning
             && line.Text == "Attempted to pause while in the stopped state. Operation is not valid.");
         Assert.Contains(logger.Lines, line => line.Level == LogLevel.Warning
             && line.Text == "Attempted to resume while in the stopped state. Operation is not valid.");

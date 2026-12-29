@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using BoffToolkit.Scheduling.Internal.Callbacks;
 using BoffToolkit.Scheduling.Internal.Contexts;
-using BoffToolkit.Scheduling.Internal.States;
 using BoffToolkit.Scheduling.Internal.TaskManagers;
 using BoffToolkit.Scheduling.PeriodRules;
 
@@ -13,6 +12,7 @@ namespace BoffToolkit.Scheduling.Internal {
     where TPeriodRule : IPeriodRule {
 
         private readonly StateContext _context;
+        private readonly JobSchedulerTaskManager _taskManager;
         private bool _disposed;
 
         /// <inheritdoc />
@@ -73,8 +73,8 @@ namespace BoffToolkit.Scheduling.Internal {
             };
 
             // Initialize scheduler operations and set the initial state
-            var taskManager = new JobSchedulerTaskManager(jobSchedulerContext, logger);
-            _context = new StateContext(new StoppedState(taskManager));
+            _taskManager = new JobSchedulerTaskManager(jobSchedulerContext, logger);
+            _context = new StateContext(_taskManager);
         }
 
         /// <inheritdoc />
@@ -90,13 +90,13 @@ namespace BoffToolkit.Scheduling.Internal {
         public void Resume() => _context.Resume();
 
         /// <inheritdoc />
-        public bool IsStopped() => _context.CurrentState.IsStopped();
+        public bool IsStopped() => _context.IsStopped();
 
         /// <inheritdoc />
-        public bool IsPaused() => _context.CurrentState.IsPaused();
+        public bool IsPaused() => _context.IsPaused();
 
         /// <inheritdoc />
-        public bool IsRunning() => _context.CurrentState.IsRunning();
+        public bool IsRunning() => _context.IsRunning();
 
         /// <inheritdoc />
         public bool IsDisposed() => _disposed;
@@ -108,7 +108,9 @@ namespace BoffToolkit.Scheduling.Internal {
         }
 
         /// <summary>
-        /// Releases resources used by the <see cref="JobScheduler{TPeriodRule}"/> instance.
+        /// Releases resources used by the <see cref="JobScheduler{TPeriodRule}"/> instance: stops it, and waits for its
+        /// background task to end (BRS-BTK-POST-4). The task runs on the thread pool and never waits for a callback, so the
+        /// wait is short, also from a callback of this scheduler.
         /// </summary>
         /// <param name="disposing">Indicates whether the method is being called from <see cref="Dispose()"/>.</param>
         protected virtual void Dispose(bool disposing) {
@@ -118,6 +120,7 @@ namespace BoffToolkit.Scheduling.Internal {
 
             if (disposing) {
                 _context.Stop();
+                _taskManager.Run.GetAwaiter().GetResult(); // never faulted: the run catches its exceptions
             }
 
             _disposed = true;

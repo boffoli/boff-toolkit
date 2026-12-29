@@ -121,20 +121,7 @@ namespace BoffToolkit.JsonValidator {
 
             public static ValidationResult TryValidateContent(string jsonContent, string jsonSchema) {
                 try {
-                    var verbose = string.Equals(
-                        Environment.GetEnvironmentVariable("BOFF_JSON_VALIDATOR_VERBOSE"),
-                        "true",
-                        StringComparison.OrdinalIgnoreCase);
-                    if (verbose) {
-                        Console.WriteLine("Schema JSON:");
-                        Console.WriteLine(jsonSchema); // Stampa lo schema JSON
-                    }
                     var schema = SchemaEngine.GetSchema(jsonSchema);
-
-                    if (verbose) {
-                        Console.WriteLine("Contenuto JSON:");
-                        Console.WriteLine(jsonContent); // Stampa il contenuto JSON
-                    }
                     return SchemaEngine.Evaluate(schema, jsonContent);
                 }
                 catch (JsonReaderException ex) {

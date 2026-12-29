@@ -38,6 +38,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The tests reach the internal ConfigurationManager (ToJson) directly. -->
+    <InternalsVisibleTo Include="BoffToolkit.Test" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="readme.md" Pack="true" PackagePath="" />
     <!-- Includere il file XML nella distribuzione del pacchetto -->
     <None Include="bin\$(Configuration)\$(TargetFramework)\*.xml" Pack="true" PackagePath="lib\$(TargetFramework)\" />

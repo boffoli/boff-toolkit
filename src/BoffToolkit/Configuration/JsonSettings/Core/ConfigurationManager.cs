@@ -36,12 +36,14 @@ namespace BoffToolkit.Configuration.JsonSettings.Core {
         }
 
         /// <summary>
-        /// Prints the configuration as a JSON string to the console.
+        /// The configuration as indented JSON: an object of its keys (sections joined by <c>:</c>) and their values,
+        /// without the sections that have no value. It writes nowhere: the caller decides where the text goes.
         /// </summary>
+        /// <returns>The configuration as an indented JSON object.</returns>
         /// <exception cref="InvalidOperationException">
         /// Thrown if the configuration has not been built yet.
         /// </exception>
-        public void PrintConfigAsJson() {
+        public string ToJson() {
             if (_cachedConfiguration == null) {
                 throw new InvalidOperationException("The configuration has not been built yet.");
             }
@@ -53,8 +55,7 @@ namespace BoffToolkit.Configuration.JsonSettings.Core {
                 }
             }
 
-            var json = JsonConvert.SerializeObject(configData, Formatting.Indented);
-            Console.WriteLine(json);
+            return JsonConvert.SerializeObject(configData, Formatting.Indented);
         }
     }
 }

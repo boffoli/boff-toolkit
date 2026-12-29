@@ -68,10 +68,6 @@ namespace BoffToolkit.Scheduling.Internal.HttpCalls {
             }
 
             try {
-                // Log the response content
-                Console.WriteLine("Response JSON content:");
-                Console.WriteLine(content);
-
                 // Deserialize the content
                 var result = JsonConvert.DeserializeObject<TResult>(content)
                     ?? throw new InvalidOperationException("The response cannot be deserialized into the specified type or is null.");
@@ -79,7 +75,6 @@ namespace BoffToolkit.Scheduling.Internal.HttpCalls {
                 return result;
             }
             catch (JsonReaderException ex) {
-                Console.WriteLine("Error during JSON deserialization: " + ex.Message);
                 throw new InvalidOperationException("Error during JSON deserialization.", ex);
             }
         }
